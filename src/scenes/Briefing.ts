@@ -1,0 +1,166 @@
+import { SCENES, type HeistMode } from '../config/constants';
+import { DAILY, tierConfig } from '../config/tiers';
+import { dailySeed, utcDayKey } from '../logic/daily';
+import { formatScore } from '../logic/scoring';
+import { getSettings, getStore } from '../storage/store';
+import { heistPool } from '../workers/heistPool';
+import { StubScene, type StubAction } from './BaseScene';
+import { randomSeed, readMode, readSeed, readTier } from './heistData';
+
+/** Development builds unlock every tier so the whole game can be tried. */
+const UNLOCK_ALL = import.meta.env.DEV;
+
+/** Tier picked for "New Heist" this session (starts at the profile's current tier). */
+let chosenTier: number | null = null;
+
+const stars = (n: number): string => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+export class BriefingScene extends StubScene {
+  private mode: HeistMode = 'new';
+  /** Set for a shared link or a replay: this exact heist, any tier. */
+  private fixed: { seed: string; tier: number } | null = null;
+  /** The heist being prepared in the background while the player reads. */
+  private seed = '';
+  private preparing: Promise<unknown> = Promise.resolve();
+  private starting = false;
+
+  constructor() {
+    super(SCENES.briefing, { heading: 'Heist briefing', blurb: '', milestone: '' });
+  }
+
+  private get tier(): number {
+    const store = getStore();
+    if (this.fixed !== null) return this.fixed.tier;
+    if (this.mode === 'daily') return DAILY.tier;
+    if (this.mode === 'continue') return store.currentTier;
+    return Math.min(chosenTier ?? store.currentTier, store.unlockedTier(UNLOCK_ALL));
+  }
+
+  protected override headingFor(data: object): string {
+    this.mode = readMode(data);
+    const seed = readSeed(data);
+    const tier = readTier(data);
+    this.fixed = seed !== null && tier !== null ? { seed, tier } : null;
+    if (this.fixed === null && tier !== null) chosenTier = tier;
+    if (this.fixed !== null) return 'Shared heist';
+    return this.mode === 'daily'
+      ? 'Daily Heist'
+      : this.mode === 'continue'
+        ? 'Continue'
+        : 'New heist';
+  }
+
+  protected override blurbFor(): string {
+    this.starting = false;
+    this.prepare();
+    return this.describe();
+  }
+
+  /** Picks the seed now and builds the heist off the main thread (workers/heistPool.ts). */
+  private prepare(): void {
+    this.seed = this.fixed?.seed ?? (this.mode === 'daily' ? dailySeed(new Date()) : randomSeed());
+    this.preparing = heistPool()
+      .prepare(this.seed, this.tier)
+      .catch(() => undefined); // The game screen handles a failure.
+  }
+
+  private describe(): string {
+    const store = getStore();
+    const tier = this.tier;
+    const c = tierConfig(tier);
+    const lines: string[] = [];
+    if (this.fixed !== null)
+      lines.push(
+        `Seed ${this.fixed.seed} · ${c.label}: the same room for everyone with this link.`,
+      );
+    else if (this.mode === 'daily')
+      lines.push(
+        `${utcDayKey(new Date())} (UTC) · ${c.label} · the same heist for every player today.`,
+      );
+    else lines.push(c.label);
+    lines.push(
+      `Room ${c.gridSize}×${c.gridSize} · Loot ${c.lootCount} · Glimpse ${c.glimpseMs / 1000}s · Time ${c.executeMs / 1000}s`,
+    );
+    lines.push('Memorise the room, then grab all the loot and reach the exit in the dark.');
+    const hazards = [
+      c.guardCount > 0 ? `${c.guardCount} guard${c.guardCount > 1 ? 's' : ''}` : '',
+      c.doorCount > 0 ? `${c.doorCount} timed door${c.doorCount > 1 ? 's' : ''}` : '',
+      c.laserCount > 0 ? `${c.laserCount} laser${c.laserCount > 1 ? 's' : ''}` : '',
+      c.plateCount > 0 ? 'a pressure plate' : '',
+      c.ventPairs > 0 ? 'a vent' : '',
+    ].filter((x) => x !== '');
+    if (hazards.length > 0)
+      lines.push(`Watch for: ${hazards.join(', ')}. Tick ${c.tickMs / 1000}s.`);
+    if (c.peekCharges > 0) {
+      const usable = Math.min(c.peekCharges, store.peekCharges);
+      lines.push(
+        `Peek (Q): up to ${c.peekCharges} this heist; you have ${store.peekCharges}${usable < c.peekCharges ? `, so ${usable} usable` : ''}.`,
+      );
+    }
+    if (this.mode === 'daily' && this.fixed === null) {
+      const today = store.todayDaily();
+      lines.push(
+        today === null
+          ? 'Your first attempt today is the scored one. Good luck.'
+          : `Today's score is in (${formatScore(today.score)} ${stars(today.stars)}). This run is practice.`,
+      );
+    }
+    const assist = getSettings().glimpseAssist;
+    if (assist > 1)
+      lines.push(
+        `Extended glimpse ×${assist} is on: results are flagged and don't count as bests.`,
+      );
+    const best = store.best(tier);
+    if (this.fixed === null) {
+      lines.push(
+        best === null
+          ? 'Personal best: none yet.'
+          : `Personal best: ${formatScore(best.score)} ${stars(best.stars)}, memory ${best.accuracy === null ? '–' : `${Math.round(best.accuracy * 100)}%`}.`,
+      );
+    }
+    return lines.join('\n');
+  }
+
+  protected override actions(): StubAction[] {
+    const mode = this.mode;
+    const label =
+      this.fixed !== null
+        ? 'Start this heist'
+        : mode === 'daily'
+          ? 'Start Daily Heist'
+          : 'Start heist';
+    const start: StubAction = {
+      label,
+      variant: 'primary',
+      onPress: (button) => {
+        if (this.starting) return;
+        this.starting = true;
+        const go = (): void => {
+          this.go(SCENES.game, { mode, seed: this.seed, tier: this.tier });
+        };
+        if (heistPool().peek(this.seed, this.tier) !== null) {
+          go();
+          return;
+        }
+        button.setLabel('Preparing…');
+        void this.preparing.then(go);
+      },
+    };
+    const unlocked = getStore().unlockedTier(UNLOCK_ALL);
+    if (mode !== 'new' || this.fixed !== null || unlocked <= 1) return [start];
+    const tierLabel = (): string => `Tier ${this.tier} of ${unlocked} unlocked (change)`;
+    return [
+      start,
+      {
+        label: tierLabel(),
+        onPress: (button) => {
+          if (this.starting) return;
+          chosenTier = (this.tier % unlocked) + 1;
+          button.setLabel(tierLabel());
+          this.prepare();
+          this.setBlurb(this.describe());
+        },
+      },
+    ];
+  }
+}

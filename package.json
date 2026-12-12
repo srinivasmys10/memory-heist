@@ -1,0 +1,40 @@
+{
+  "name": "memory-heist",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Stealth-puzzle game that trains working memory, concentration and decision speed.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "icons": "pwa-assets-generator",
+    "check:dist": "node scripts/check-dist.mjs",
+    "verify": "npm run lint && npm run format:check && npm test && npm run build && npm run check:dist"
+  },
+  "dependencies": {
+    "phaser": "~3.90.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.0.0",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

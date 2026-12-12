@@ -1,0 +1,389 @@
+/* Full-bleed canvas. Interactive content is kept inside env(safe-area-inset-*) by the
+   layout code (see src/ui/layout.ts), so the background can extend under notches.
+   The canvas backing store is device pixels; its CSS size is set by src/ui/display.ts. */
+:root {
+  color-scheme: dark;
+  background: #070a14;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #070a14;
+  overscroll-behavior: none; /* no pull-to-refresh / rubber-banding */
+  touch-action: none; /* no pinch-zoom, double-tap-zoom or scroll */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  touch-action: none;
+}
+
+#game canvas {
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+/* Hidden probe used to read the safe-area insets from JavaScript. */
+#safe-area-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(92vw, 440px);
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid #3a4570;
+  background: rgba(22, 29, 54, 0.96);
+  color: #eee8dc;
+  font:
+    600 16px/1.35 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition:
+    opacity 240ms ease,
+    transform 240ms ease;
+  pointer-events: none;
+}
+
+.toast--visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.toast__action {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #f2b45a;
+  color: #1a1206;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toast__action:focus-visible {
+  outline: 3px solid #4fd6e8;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- dialogs (src/ui/Dialog.ts) */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 12px)
+    calc(env(safe-area-inset-bottom, 0px) + 12px) calc(env(safe-area-inset-left, 0px) + 12px);
+  background: rgba(4, 6, 14, 0.78);
+  touch-action: auto;
+}
+
+.dialog {
+  box-sizing: border-box;
+  width: min(100%, 480px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px;
+  border: 1px solid #3a4570;
+  border-radius: 18px;
+  background: #161d36;
+  color: #eee8dc;
+  font:
+    16px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: auto;
+}
+
+.dialog__title {
+  margin: 0 0 12px;
+  color: #f2b45a;
+  font-size: 22px;
+}
+
+.dialog__text {
+  margin: 0 0 10px;
+}
+
+.dialog__small {
+  margin: 8px 0 6px;
+  color: #a7afc4;
+  font-size: 16px;
+}
+
+.dialog__label {
+  display: block;
+  margin-bottom: 12px;
+  color: #a7afc4;
+}
+
+.dialog__input,
+.dialog__code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid #3a4570;
+  border-radius: 10px;
+  background: #0b1020;
+  color: #eee8dc;
+  font: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.dialog__code {
+  min-height: 96px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px; /* 16px stops iOS zooming into the field */
+  word-break: break-all;
+}
+
+.dialog__avatar-preview {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0;
+}
+
+.dialog__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dialog__swatch {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid #3a4570;
+  border-radius: 12px;
+  background: #0b1020;
+  cursor: pointer;
+}
+
+/* Selected: a thick ring plus a corner tick, not colour alone. */
+.dialog__swatch[aria-pressed='true'] {
+  border: 3px solid #4fd6e8;
+  position: relative;
+}
+
+.dialog__swatch[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  color: #4fd6e8;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.dialog__message {
+  margin-top: 10px;
+}
+
+.dialog__message:empty {
+  display: none;
+}
+
+.dialog__message--error {
+  padding: 10px 12px;
+  border-left: 4px solid #ff9a6b;
+  border-radius: 8px;
+  background: rgba(255, 154, 107, 0.12);
+}
+
+.dialog__message--ok {
+  padding: 10px 12px;
+  border-left: 4px solid #8fe3b0;
+  border-radius: 8px;
+  background: rgba(143, 227, 176, 0.1);
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.dialog__button {
+  flex: 1 1 140px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid #3a4570;
+  border-radius: 14px;
+  background: #222b4e;
+  color: #eee8dc;
+  font:
+    600 18px/1.2 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  cursor: pointer;
+}
+
+.dialog__button[hidden] {
+  display: none;
+}
+
+.dialog__button--primary {
+  border-color: #ffd9a0;
+  background: #f2b45a;
+  color: #1a1206;
+}
+
+.dialog__button--danger {
+  border: 2px solid #ff9a6b;
+  background: #3a1f1a;
+}
+
+.dialog__button:focus-visible,
+.dialog__swatch:focus-visible,
+.dialog__input:focus-visible,
+.dialog__code:focus-visible {
+  outline: 3px solid #4fd6e8;
+  outline-offset: 2px;
+}
+
+/* In-game "Reduced motion" setting (src/main.ts toggles the class). */
+.reduce-motion .toast {
+  transition: none;
+}
+
+/* ---------------------------------------------------------------- splash (index.html) */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(ellipse at 50% 85%, #1b2244 0%, #0b1020 55%, #070a14 100%);
+  color: #f2b45a;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  text-align: center;
+  transition: opacity 500ms ease;
+  pointer-events: none;
+}
+
+.splash__title {
+  margin: 0;
+  font-size: clamp(32px, 9vw, 64px);
+  letter-spacing: 0.04em;
+}
+
+.splash__tag {
+  margin: 0;
+  color: #a7afc4;
+  font-size: 18px;
+}
+
+.splash--hidden {
+  opacity: 0;
+}
+
+.reduce-motion .splash {
+  transition: none;
+}
+
+/* ---------------------------------------------------------------- accessibility helpers */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* `?perf` overlay (src/ui/PerfMonitor.ts). */
+.perf-overlay {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+  left: calc(env(safe-area-inset-left, 0px) + 4px);
+  z-index: 30;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #8fe3b0;
+  font:
+    16px/1.3 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre;
+  pointer-events: none;
+}
