@@ -163,7 +163,7 @@ export function buildRecord(
     executeLimitMs: summary.executeLimitMs,
     glimpseUsedMs: summary.glimpseUsedMs,
     glimpseMs: summary.glimpseMs,
-    assisted: summary.glimpseMultiplier > 1,
+    assisted: summary.glimpseMultiplier > 1 || summary.overridden,
     peeksUsed: summary.peeksUsed,
   };
 }

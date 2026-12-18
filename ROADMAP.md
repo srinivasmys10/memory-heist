@@ -17,7 +17,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 - [x] **G4: Peek available during the planning phase.** Peeks currently only start after the
       execute phase begins (5 s delay). Allow peeking in the planning phase too.
       Files: `src/logic/simulation.ts`, `src/scenes/Game.ts`.
-- [ ] **G5: Difficulty override modes.** Toggleable per-run options: no guards, no peek,
+- [x] **G5: Difficulty override modes.** Toggleable per-run options: no guards, no peek,
       fast timer (custom heist options alongside `glimpseMultiplier` / `peekAllowance`).
       Files: `src/config/tiers.ts`, `src/logic/simulation.ts`, `src/scenes/Game.ts`.
 - [x] **G6: Expanded phase teaching hints.** Hints that explain doors, lasers, plates and vents

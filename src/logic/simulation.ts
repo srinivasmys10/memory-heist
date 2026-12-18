@@ -15,7 +15,7 @@
  * vision cone at a tick boundary, adds 1 Heat; then no more Heat for heatGraceTicks ticks.
  * maxHeat Heat ends the heist as "caught". See hazards.ts for the timing contract.
  */
-import { HEIST_RULES } from '../config/tiers';
+import { HEIST_OVERRIDES, HEIST_RULES } from '../config/tiers';
 import type { Heist } from './generator';
 import { generateHeist } from './generator';
 import { Tile, tileAt, tryMove, type Direction, type Vec } from './grid';
@@ -74,6 +74,12 @@ export interface HeistOptions {
   readonly glimpseMultiplier: number;
   /** Peeks this heist may use: min(tier limit, the profile's bank) when it started. */
   readonly peekAllowance?: number;
+  /** G5: patrol guards removed for this run. */
+  readonly noGuards?: boolean;
+  /** G5: peeks disabled for this run. */
+  readonly noPeek?: boolean;
+  /** G5: execute timer multiplier (1 = normal, <1 = faster). Clamped to [min, 1]. */
+  readonly timerScale?: number;
 }
 
 export const DEFAULT_HEIST_OPTIONS: HeistOptions = { glimpseMultiplier: 1, peekAllowance: 0 };
@@ -138,14 +144,22 @@ export class Simulation {
     const glimpseMultiplier = Number.isFinite(options.glimpseMultiplier)
       ? Math.max(1, options.glimpseMultiplier)
       : 1;
+    const noGuards = options.noGuards === true;
+    const noPeek = options.noPeek === true;
+    const rawScale = options.timerScale;
+    const timerScale =
+      typeof rawScale === 'number' && Number.isFinite(rawScale)
+        ? Math.min(1, Math.max(HEIST_OVERRIDES.minTimerScale, rawScale))
+        : 1;
     const peeks = options.peekAllowance;
     const peekAllowance =
-      Number.isFinite(peeks) && peeks !== undefined
+      !noPeek && Number.isFinite(peeks) && peeks !== undefined
         ? Math.max(0, Math.min(Math.floor(peeks), heist.config.peekCharges))
         : 0;
-    this.options = { glimpseMultiplier, peekAllowance };
+    this.options = { glimpseMultiplier, peekAllowance, noGuards, noPeek, timerScale };
     this.peekAllowance = peekAllowance;
-    this.hazards = new HazardMap(heist.grid, heist.hazards, heist.horizon);
+    const hazards = noGuards ? { ...heist.hazards, guards: [] } : heist.hazards;
+    this.hazards = new HazardMap(heist.grid, hazards, heist.horizon);
     this.s = {
       phase: 'glimpse',
       outcome: null,
@@ -235,6 +249,22 @@ export class Simulation {
     return this.heist.loot.length;
   }
 
+  /** Execute time allowed in this run (tier limit scaled by the G5 timer override). */
+  get executeMs(): number {
+    return Math.round(this.heist.config.executeMs * (this.options.timerScale ?? 1));
+  }
+
+  /** Any G5 / assist override is active: the run is flagged and never counts as a best. */
+  get overridesActive(): boolean {
+    const o = this.options;
+    return (
+      o.glimpseMultiplier > 1 ||
+      o.noGuards === true ||
+      o.noPeek === true ||
+      (o.timerScale ?? 1) !== 1
+    );
+  }
+
   /** Remaining execute time (0 before execute starts and after the end). */
   get remainingMs(): number {
     const s = this.s;
@@ -259,7 +289,7 @@ export class Simulation {
       case 'planning':
         return this.heist.config.planningMs;
       case 'execute':
-        return this.heist.config.executeMs;
+        return this.executeMs;
       case 'ended':
         return 0;
     }
@@ -355,7 +385,7 @@ export class Simulation {
 
   private deadline(): number {
     const s = this.s;
-    return (s.executeStartMs ?? 0) + this.heist.config.executeMs - s.penaltyMs;
+    return (s.executeStartMs ?? 0) + this.executeMs - s.penaltyMs;
   }
 
   private phaseEnd(): number | null {
@@ -550,6 +580,13 @@ export function isSimSnapshot(value: unknown): value is SimSnapshot {
   if (!isRecord(options) || typeof options['glimpseMultiplier'] !== 'number') return false;
   const peeks = options['peekAllowance'];
   if (peeks !== undefined && typeof peeks !== 'number') return false;
+  for (const key of ['noGuards', 'noPeek']) {
+    const flag = options[key];
+    if (flag !== undefined && typeof flag !== 'boolean') return false;
+  }
+  const timerScale = options['timerScale'];
+  if (timerScale !== undefined && (typeof timerScale !== 'number' || !Number.isFinite(timerScale)))
+    return false;
   const log = value['log'];
   if (!Array.isArray(log)) return false;
   let last = 0;
@@ -586,6 +623,8 @@ export interface RunSummary {
   readonly optimalMoves: number;
   readonly glimpseMultiplier: number;
   readonly peeksUsed: number;
+  /** A G5 override (or extended glimpse) was active: flagged, not a personal best. */
+  readonly overridden: boolean;
 }
 
 export function summarize(sim: Simulation): RunSummary {
@@ -597,7 +636,7 @@ export function summarize(sim: Simulation): RunSummary {
     tier: sim.heist.tier,
     outcome: s.outcome,
     executeUsedMs: start === null ? 0 : Math.max(0, end - start),
-    executeLimitMs: sim.heist.config.executeMs,
+    executeLimitMs: sim.executeMs,
     penaltyMs: s.penaltyMs,
     bumps: s.bumps,
     moves: s.moves,
@@ -609,6 +648,7 @@ export function summarize(sim: Simulation): RunSummary {
     optimalMoves: sim.heist.optimal.moves,
     glimpseMultiplier: sim.options.glimpseMultiplier,
     peeksUsed: s.peeksUsed,
+    overridden: sim.overridesActive,
   };
 }
 
@@ -636,5 +676,6 @@ export function isRunSummary(value: unknown): value is RunSummary {
   const v = value as Partial<Record<keyof RunSummary, unknown>>;
   if (typeof v.seed !== 'string') return false;
   if (!OUTCOMES.includes(v.outcome as Outcome | null)) return false;
+  if (typeof v.overridden !== 'boolean') return false;
   return SUMMARY_NUMBERS.every((key) => typeof v[key] === 'number' && Number.isFinite(v[key]));
 }

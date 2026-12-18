@@ -450,3 +450,89 @@ describe('peek', () => {
     expect(Simulation.restore(snap).peekAllowance).toBe(0);
   });
 });
+
+describe('difficulty overrides (G5)', () => {
+  //          x: 0123456789
+  const ROOM = ['##########', '#S..Z...E#', '#.######.#', '#...L....#', '##########'];
+
+  it('no guards removes patrols and their Heat', () => {
+    const guard = makeGuard('A', [v(1, 3), v(1, 2)], 1, 0, 2);
+    const h = heistFromRows(ROOM, { guards: [guard] });
+    const sim = new Simulation(h, { glimpseMultiplier: 1, noGuards: true });
+    expect(sim.hazards.hazards.guards).toHaveLength(0);
+    expect(sim.heist.hazards.guards).toHaveLength(1); // the heist itself is unchanged
+    expect(sim.overridesActive).toBe(true);
+    toExecute(sim);
+    collect(sim);
+    sim.advance(tickTime(sim, 2)); // the guard would have seen the player here
+    expect(sim.state.heat).toBe(0);
+    expect(summarize(sim).overridden).toBe(true);
+  });
+
+  it('no peeks disables the peek allowance', () => {
+    const h = generateHeist('ovrpeek1', 12);
+    const sim = new Simulation(h, {
+      glimpseMultiplier: 1,
+      peekAllowance: h.config.peekCharges,
+      noPeek: true,
+    });
+    expect(sim.peekAllowance).toBe(0);
+    expect(sim.peeksLeft).toBe(0);
+    toExecute(sim);
+    expect(sim.peekReadyInMs).toBeNull();
+    expect(sim.apply({ t: sim.state.timeMs, kind: 'peek' })).toBe(false);
+    expect(sim.overridesActive).toBe(true);
+  });
+
+  it('fast timer scales the execute limit and clamps out-of-range values', () => {
+    const h = generateHeist('ovrtimer1', 6);
+    const sim = new Simulation(h, { glimpseMultiplier: 1, timerScale: 0.5 });
+    const expected = Math.round(h.config.executeMs * 0.5);
+    expect(sim.executeMs).toBe(expected);
+    const start = toExecute(sim);
+    expect(sim.phaseDurationMs).toBe(expected);
+    expect(sim.remainingMs).toBe(expected);
+    // The scaled deadline ends the run earlier than the tier limit.
+    sim.advance(start + expected);
+    expect(sim.state.outcome).toBe('timeout');
+    const summary = summarize(sim);
+    expect(summary.executeLimitMs).toBe(expected);
+    expect(summary.overridden).toBe(true);
+    // Clamped to [minTimerScale, 1].
+    expect(new Simulation(h, { glimpseMultiplier: 1, timerScale: 0.01 }).options.timerScale).toBe(
+      0.25,
+    );
+    expect(new Simulation(h, { glimpseMultiplier: 1, timerScale: 2 }).options.timerScale).toBe(1);
+    expect(new Simulation(h, { glimpseMultiplier: 1 }).overridesActive).toBe(false);
+  });
+
+  it('overrides survive snapshot/restore and are validated', () => {
+    const h = generateHeist('ovrsnap1', 5);
+    const sim = new Simulation(h, {
+      glimpseMultiplier: 1,
+      noGuards: true,
+      noPeek: true,
+      timerScale: 0.75,
+    });
+    toExecute(sim);
+    const snap: unknown = JSON.parse(JSON.stringify(sim.snapshot()));
+    expect(isSimSnapshot(snap)).toBe(true);
+    if (!isSimSnapshot(snap)) return;
+    const restored = Simulation.restore(snap, h);
+    expect(restored.options).toEqual(sim.options);
+    expect(restored.state).toEqual(sim.state);
+    expect(restored.executeMs).toBe(sim.executeMs);
+    expect(
+      isSimSnapshot({ ...sim.snapshot(), options: { glimpseMultiplier: 1, noGuards: 1 } }),
+    ).toBe(false);
+    expect(
+      isSimSnapshot({ ...sim.snapshot(), options: { glimpseMultiplier: 1, timerScale: null } }),
+    ).toBe(false);
+  });
+
+  it('rejects malformed summaries with a bad override flag', () => {
+    const valid = summarize(new Simulation(generateHeist('ovrsum1', 1)));
+    expect(valid.overridden).toBe(false);
+    expect(isRunSummary({ ...valid, overridden: 'yes' })).toBe(false);
+  });
+});

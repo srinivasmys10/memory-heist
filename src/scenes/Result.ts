@@ -18,7 +18,7 @@ import { pixelRatio } from '../ui/display';
 import { computeResultLayout, snapBoard, type BoardMetrics, type Rect } from '../ui/layout';
 import { heistPool } from '../workers/heistPool';
 import { BaseScene } from './BaseScene';
-import { readMode } from './heistData';
+import { readMode, readOverrides, type HeistOverrides } from './heistData';
 
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
 const pct = (v: number | null): string => (v === null ? '–' : `${Math.round(v * 100)}%`);
@@ -110,6 +110,7 @@ export class ResultScene extends BaseScene {
   private board: BoardMetrics | null = null;
   private lastWidth = 0;
   private lastHeight = 0;
+  private overrides: HeistOverrides = { noGuards: false, noPeek: false, fastTimer: false };
   private replayTick = 0;
   private endTick = 0;
   private hold = 0;
@@ -125,6 +126,7 @@ export class ResultScene extends BaseScene {
 
   protected override build(data: object): void {
     this.mode = readMode(data);
+    this.overrides = readOverrides(data);
     this.view = 'reveal';
     this.report = this.analyse(data);
     const r = this.report;
@@ -175,6 +177,7 @@ export class ResultScene extends BaseScene {
             mode: this.mode === 'daily' ? 'daily' : 'new',
             seed: s.seed,
             tier: s.tier,
+            overrides: this.overrides,
           });
         },
       });
@@ -324,7 +327,7 @@ export class ResultScene extends BaseScene {
     const s = r.summary;
     const m = r.metrics;
     const best = r.newBest ? ' · new best!' : '';
-    const assisted = r.record.assisted ? ' · extended glimpse (not a best)' : '';
+    const assisted = r.record.assisted ? ' · assisted / overrides (not a best)' : '';
     const heat = hasHeatHazards(r.sim.heist.hazards)
       ? ` · Heat ${s.heat}/${HEIST_RULES.maxHeat}`
       : '';

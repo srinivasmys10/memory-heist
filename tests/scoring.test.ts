@@ -162,3 +162,23 @@ describe('bestOf / formatScore', () => {
     expect(formatScore(1234567.4)).toBe('1,234,567');
   });
 });
+
+describe('difficulty override records (G5)', () => {
+  it('flags runs with a G5 override as assisted (not a best)', () => {
+    const h = generateHeist('recordovr', 2);
+    const sim = new Simulation(h, { glimpseMultiplier: 1, noGuards: true });
+    toExecute(sim);
+    playActions(sim, h.optimal.actions);
+    const summary = summarize(sim);
+    expect(summary.overridden).toBe(true);
+    const record = buildRecord(
+      summary,
+      metricsFromSim(sim),
+      computeScore(scoreInputFromSummary(summary)),
+      'new',
+      1_800_000_000_000,
+    );
+    expect(record.assisted).toBe(true);
+    expect(bestOf([record], 2)).toBeNull();
+  });
+});

@@ -100,6 +100,14 @@ export function tierConfig(tier: number): TierConfig {
 }
 
 /** Rules shared by all tiers. */
+/** G5: per-run difficulty overrides (practice / accessibility; results are flagged). */
+export const HEIST_OVERRIDES = {
+  /** Execute-time multiplier when "Fast timer" is on. */
+  fastTimerScale: 0.75,
+  /** Clamp for custom timer scales. */
+  minTimerScale: 0.25,
+} as const;
+
 export const HEIST_RULES = {
   /** Lights-out fade between glimpse and planning/execute. */
   blackoutMs: 800,

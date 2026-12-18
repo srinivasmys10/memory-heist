@@ -213,7 +213,7 @@ export function metricsInputFromSim(sim: Simulation): MetricsInput {
     guardSpots: sim.heatLog.filter((p) => p.source === 'guard').length,
     executeStartMs: s.executeStartMs,
     endMs: s.endMs ?? s.timeMs,
-    executeLimitMs: h.config.executeMs,
+    executeLimitMs: sim.executeMs,
     glimpseUsedMs: s.glimpseUsedMs ?? s.glimpseMs,
     glimpseMs: s.glimpseMs,
     baseGlimpseMs: tierConfig(h.tier).glimpseMs,

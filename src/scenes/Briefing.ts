@@ -1,5 +1,5 @@
 import { SCENES, type HeistMode } from '../config/constants';
-import { DAILY, tierConfig } from '../config/tiers';
+import { DAILY, HEIST_OVERRIDES, tierConfig } from '../config/tiers';
 import { dailySeed, utcDayKey } from '../logic/daily';
 import { formatScore } from '../logic/scoring';
 import { getSettings, getStore } from '../storage/store';
@@ -26,6 +26,10 @@ export class BriefingScene extends StubScene {
   private starting = false;
   /** Set when the seed was chosen via the Custom seed dialog. */
   private customSeed = false;
+  /** G5: per-run difficulty overrides (new heists only). */
+  private noGuards = false;
+  private noPeek = false;
+  private fastTimer = false;
 
   constructor() {
     super(SCENES.briefing, { heading: 'Heist briefing', blurb: '', milestone: '' });
@@ -41,6 +45,9 @@ export class BriefingScene extends StubScene {
 
   protected override headingFor(data: object): string {
     this.mode = readMode(data);
+    this.noGuards = false;
+    this.noPeek = false;
+    this.fastTimer = false;
     const seed = readSeed(data);
     const tier = readTier(data);
     this.fixed = seed !== null && tier !== null ? { seed, tier } : null;
@@ -100,10 +107,22 @@ export class BriefingScene extends StubScene {
     ].filter((x) => x !== '');
     if (hazards.length > 0)
       lines.push(`Watch for: ${hazards.join(', ')}. Tick ${c.tickMs / 1000}s.`);
-    if (c.peekCharges > 0) {
+    if (this.noPeek) {
+      lines.push('Peeks are off for this run.');
+    } else if (c.peekCharges > 0) {
       const usable = Math.min(c.peekCharges, store.peekCharges);
       lines.push(
         `Peek (Q): up to ${c.peekCharges} this heist; you have ${store.peekCharges}${usable < c.peekCharges ? `, so ${usable} usable` : ''}.`,
+      );
+    }
+    if (this.overridesActive()) {
+      const active = [
+        this.noGuards ? 'no guards' : '',
+        this.noPeek ? 'no peeks' : '',
+        this.fastTimer ? 'fast timer' : '',
+      ].filter((x) => x !== '');
+      lines.push(
+        `Overrides on (${active.join(', ')}): results are flagged and don't count as bests.`,
       );
     }
     if (this.mode === 'daily' && this.fixed === null) {
@@ -130,6 +149,14 @@ export class BriefingScene extends StubScene {
     return lines.join('\n');
   }
 
+  private overridesActive(): boolean {
+    return this.noGuards || this.noPeek || this.fastTimer;
+  }
+
+  private overrides() {
+    return { noGuards: this.noGuards, noPeek: this.noPeek, fastTimer: this.fastTimer };
+  }
+
   protected override actions(): StubAction[] {
     const mode = this.mode;
     const label =
@@ -145,7 +172,12 @@ export class BriefingScene extends StubScene {
         if (this.starting) return;
         this.starting = true;
         const go = (): void => {
-          this.go(SCENES.game, { mode, seed: this.seed, tier: this.tier });
+          this.go(SCENES.game, {
+            mode,
+            seed: this.seed,
+            tier: this.tier,
+            overrides: this.overrides(),
+          });
         };
         if (heistPool().peek(this.seed, this.tier) !== null) {
           go();
@@ -170,6 +202,42 @@ export class BriefingScene extends StubScene {
           });
         },
       });
+      const toggle = (
+        label: (on: boolean) => string,
+        get: () => boolean,
+        set: (on: boolean) => void,
+      ): StubAction => ({
+        label: label(get()),
+        onPress: (button) => {
+          if (this.starting) return;
+          set(!get());
+          button.setLabel(label(get()));
+          this.setBlurb(this.describe());
+        },
+      });
+      list.push(
+        toggle(
+          (on) => `Guards: ${on ? 'Off' : 'On'}`,
+          () => this.noGuards,
+          (on) => {
+            this.noGuards = on;
+          },
+        ),
+        toggle(
+          (on) => `Peeks: ${on ? 'Off' : 'On'}`,
+          () => this.noPeek,
+          (on) => {
+            this.noPeek = on;
+          },
+        ),
+        toggle(
+          (on) => `Fast timer (×${HEIST_OVERRIDES.fastTimerScale}): ${on ? 'On' : 'Off'}`,
+          () => this.fastTimer,
+          (on) => {
+            this.fastTimer = on;
+          },
+        ),
+      );
     }
     if (mode !== 'new' || this.fixed !== null || unlocked <= 1) return list;
     const tierLabel = (): string => `Tier ${this.tier} of ${unlocked} unlocked (change)`;

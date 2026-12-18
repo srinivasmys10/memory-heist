@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio/AudioEngine';
 import { CLOCK, FOG, INPUT, MOTION, PARTICLES, SAVE, SCENES, TEXTURES } from '../config/constants';
-import { HEIST_RULES } from '../config/tiers';
+import { HEIST_RULES, HEIST_OVERRIDES } from '../config/tiers';
 import { FogLayer } from '../entities/FogLayer';
 import { GuardView } from '../entities/GuardView';
 import { HazardView } from '../entities/HazardView';
@@ -36,7 +36,14 @@ import {
   type BoardMetrics,
 } from '../ui/layout';
 import { BaseScene } from './BaseScene';
-import { randomSeed, readHeistStart, readMode, type HeistStart } from './heistData';
+import {
+  DEFAULT_HEIST_OVERRIDES,
+  randomSeed,
+  readHeistStart,
+  readMode,
+  type HeistOverrides,
+  type HeistStart,
+} from './heistData';
 
 function announce(message: string, urgent = false): void {
   appBus.emit('a11y:announce', { message, urgent });
@@ -79,7 +86,12 @@ interface SwipeState {
  * timer, bumps, loot, exit, outcome) live in logic/simulation.ts.
  */
 export class GameScene extends BaseScene {
-  private start: HeistStart = { mode: 'new', seed: '000000', tier: 1 };
+  private start: HeistStart = {
+    mode: 'new',
+    seed: '000000',
+    tier: 1,
+    overrides: DEFAULT_HEIST_OVERRIDES,
+  };
   private sim!: Simulation;
   private grid!: Grid;
   private room!: RoomView;
@@ -131,7 +143,18 @@ export class GameScene extends BaseScene {
     this.pauseOnStart = restored !== null;
     if (restored !== null) {
       this.sim = restored;
-      this.start = { mode: readMode(data), seed: restored.heist.seed, tier: restored.heist.tier };
+      const ro = restored.options;
+      const overrides: HeistOverrides = {
+        noGuards: ro.noGuards === true,
+        noPeek: ro.noPeek === true,
+        fastTimer: (ro.timerScale ?? 1) !== 1,
+      };
+      this.start = {
+        mode: readMode(data),
+        seed: restored.heist.seed,
+        tier: restored.heist.tier,
+        overrides,
+      };
     } else {
       let heist: Heist;
       try {
@@ -146,9 +169,13 @@ export class GameScene extends BaseScene {
         heist = generateHeist(this.start.seed, this.start.tier);
       }
       const store = getStore();
+      const o = this.start.overrides;
       this.sim = new Simulation(heist, {
         glimpseMultiplier: getSettings().glimpseAssist,
         peekAllowance: Math.min(heist.config.peekCharges, store.peekCharges),
+        noGuards: o.noGuards,
+        noPeek: o.noPeek,
+        timerScale: o.fastTimer ? HEIST_OVERRIDES.fastTimerScale : 1,
       });
     }
     const heist = this.sim.heist;
@@ -618,7 +645,7 @@ export class GameScene extends BaseScene {
 
   /** One short sentence about the hazards present (G6): shown while the room is being taught. */
   private hazardHint(): string {
-    const h = this.sim.heist.hazards;
+    const h = this.sim.hazards.hazards;
     const parts: string[] = [];
     if (h.guards.length > 0) parts.push('guards patrol on a fixed beat');
     if (h.doors.length > 0) parts.push('doors open and close on a timer');
@@ -712,6 +739,7 @@ export class GameScene extends BaseScene {
     const resultData = {
       mode: this.start.mode,
       replay,
+      overrides: this.start.overrides,
       newBest: applied?.newBest ?? false,
       previousAccuracy: applied?.previous?.accuracy ?? null,
       dailyScored: applied?.dailyScored ?? false,
