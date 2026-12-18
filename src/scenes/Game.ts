@@ -9,14 +9,7 @@ import { Player } from '../entities/Player';
 import { RoomView } from '../entities/RoomView';
 import { appBus } from '../logic/events';
 import { generateHeist, type Heist } from '../logic/generator';
-import {
-  Tile,
-  directionBetween,
-  withTile,
-  type Direction,
-  type Grid,
-  type Vec,
-} from '../logic/grid';
+import { Tile, directionBetween, withTile, type Direction, type Grid } from '../logic/grid';
 import { FrameClock, MoveQueue, classifySwipe } from '../logic/input';
 import { cycleActive } from '../logic/hazards';
 import { cuesEnabled, type ControlScheme } from '../logic/profile';
@@ -200,6 +193,7 @@ export class GameScene extends BaseScene {
     this.backdrop = this.add.graphics();
     this.frame = this.add.graphics();
     this.routeLayer = this.add.graphics();
+    this.routeKey = '';
     this.room = new RoomView(this, this.grid, p);
     this.hazardView = new HazardView(this, this.sim.hazards, p);
     this.guardView = new GuardView(this, this.sim.hazards, p);
@@ -315,63 +309,74 @@ export class GameScene extends BaseScene {
     this.hud.layout(game.hud, game.orientation, settings);
     this.syncHud();
     this.clearHover();
-    this.drawSafeRoute();
+    this.drawSafeRoute(true);
   }
 
+  private routeKey = '';
+
   /** Overlay (G1): the safest route (dashed), ✕ at Heat points and the route's ghost for
-   * the current tick. Only drawn when the Safe route setting is on. */
-  private drawSafeRoute(): void {
+   * the current tick. Only redrawn when the tick, Heat log or setting changes (P1). */
+  private drawSafeRoute(force = false): void {
     const sim = this.sim;
-    if (!getSettings().showSafeRoute) return;
     const m = this.metrics;
-    if (m === null) return;
+    const on = getSettings().showSafeRoute;
+    const path = sim.heist.optimal.path;
+    const key =
+      on && m !== null
+        ? `${m.x}|${m.y}|${m.tile}|${sim.state.phase}|${sim.state.tick}|${sim.heatLog.length}|${path.length}`
+        : 'off';
+    if (!force && key === this.routeKey) return;
+    this.routeKey = key;
     const g = this.routeLayer;
     g.clear();
+    if (!on || m === null) return;
     const p = this.palette;
-    const path = sim.heist.optimal.path;
+    const tile = m.tile;
+    const offset = 0.14;
+    const px = (col: number, pad: number): number => m.x + (col + 0.5 + pad) * tile;
+    const py = (row: number, pad: number): number => m.y + (row + 0.5 + pad) * tile;
     // Dashed safe route, offset slightly so it stays visible under the player's trail.
-    const dash = m.tile * 0.18;
-    const gap = m.tile * 0.14;
-    g.lineStyle(Math.max(2, m.tile * 0.07), p.optimal, 0.95);
+    const dash = tile * 0.18;
+    const gap = tile * 0.14;
+    g.lineStyle(Math.max(2, tile * 0.07), p.optimal, 0.95);
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1];
       const b = path[i];
       if (a === undefined || b === undefined) continue;
       if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) continue; // waits and vent jumps
-      const pa = this.overlayPoint(a, 0.14);
-      const pb = this.overlayPoint(b, 0.14);
-      const len = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+      const ax = px(a.x, offset);
+      const ay = py(a.y, offset);
+      const bx = px(b.x, offset);
+      const by = py(b.y, offset);
+      const len = Math.hypot(bx - ax, by - ay);
       if (len <= 0) continue;
-      const ux = (pb.x - pa.x) / len;
-      const uy = (pb.y - pa.y) / len;
+      const ux = (bx - ax) / len;
+      const uy = (by - ay) / len;
       for (let d = 0; d < len; d += dash + gap) {
         const e = Math.min(len, d + dash);
-        g.lineBetween(pa.x + ux * d, pa.y + uy * d, pa.x + ux * e, pa.y + uy * e);
+        g.lineBetween(ax + ux * d, ay + uy * d, ax + ux * e, ay + uy * e);
       }
     }
     // ✕ at every Heat point.
-    const s = m.tile * 0.2;
-    g.lineStyle(Math.max(2, m.tile * 0.09), p.heat, 1);
+    const s = tile * 0.2;
+    g.lineStyle(Math.max(2, tile * 0.09), p.heat, 1);
     for (const h of sim.heatLog) {
-      const q = this.overlayPoint(h.at, 0);
-      g.lineBetween(q.x - s, q.y - s, q.x + s, q.y + s);
-      g.lineBetween(q.x - s, q.y + s, q.x + s, q.y - s);
+      const qx = px(h.at.x, 0);
+      const qy = py(h.at.y, 0);
+      g.lineBetween(qx - s, qy - s, qx + s, qy + s);
+      g.lineBetween(qx - s, qy + s, qx + s, qy - s);
     }
     // Ghost: where the safe route was on the current tick (execute phase only).
     if (sim.state.phase === 'execute' && path.length > 0) {
       const ghost = path[Math.min(sim.state.tick, path.length - 1)];
       if (ghost !== undefined) {
-        const q = this.overlayPoint(ghost, 0.14);
-        g.lineStyle(Math.max(2, m.tile * 0.07), p.optimal, 1).strokeCircle(q.x, q.y, m.tile * 0.22);
+        g.lineStyle(Math.max(2, tile * 0.07), p.optimal, 1).strokeCircle(
+          px(ghost.x, offset),
+          py(ghost.y, offset),
+          tile * 0.22,
+        );
       }
     }
-  }
-
-  /** Pixel position of a tile (with an optional offset so overlays stay visible). */
-  private overlayPoint(v: Vec, offset: number): { x: number; y: number } {
-    const m = this.metrics;
-    if (m === null) return { x: 0, y: 0 };
-    return { x: m.x + (v.x + 0.5 + offset) * m.tile, y: m.y + (v.y + 0.5 + offset) * m.tile };
   }
 
   override update(_time: number, delta: number): void {

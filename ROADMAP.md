@@ -56,7 +56,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 
 ## Performance
 
-- [ ] **P1: Draw batching / less per-frame allocation in entities.** Reduce allocations in
+- [x] **P1: Draw batching / less per-frame allocation in entities.** Reduce allocations in
       `TileView`, `GuardView`, `HazardView`, `FogLayer` (cache tile textures, reuse draw buffers).
       Files: `src/entities/*.ts`.
 
@@ -77,7 +77,8 @@ Legend: `- [ ]` not started, `- [x]` done.
 - **G5 (difficulty overrides):** needs new `HeistOptions` fields in `logic/simulation.ts`
   (`noGuards`, `timerScale`) plus snapshot validation, Briefing toggles and Game wiring, and
   tests; deferred to keep the deterministic simulation contract stable in this pass.
-- **P1 (draw batching):** needs profiling with `?perf` first; the entities already draw on
-  `Graphics` layers, so caching tiles/textures is the next step.
+- **P1 (draw batching):** TileView now reuses a scratch rect while drawing, HazardView caches
+  glyph geometry and plate cycles, GuardView skips redundant visibility updates, and the
+  safe-route overlay only redraws when its inputs change.
 - **T1 (Playwright e2e):** requires installing Playwright and browser binaries (network /
   sandbox dependent), so it was not added here.

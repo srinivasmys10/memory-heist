@@ -4,7 +4,24 @@ import type { Palette } from '../config/palette';
 import { corridorAxis, type Grid } from '../logic/grid';
 import { cycleActive, cyclePeriod, type CycleSpec, type HazardMap } from '../logic/hazards';
 import type { BoardMetrics } from '../ui/layout';
-import { acrossRect } from './TileView';
+import { acrossRect, type TileRect } from './TileView';
+
+interface DotGeometry {
+  readonly x0: number;
+  readonly y: number;
+  readonly step: number;
+  readonly r: number;
+  readonly n: number;
+}
+
+interface DotStrip {
+  readonly cycle: CycleSpec;
+  readonly geom: DotGeometry;
+  readonly color: number;
+}
+
+/** Static locked-door cycle reused for every plate link (never allocated per tick). */
+const LOCKED_PLATE_CYCLE: Omit<CycleSpec, 'pos'> = { on: 0, off: 1, offset: 0 };
 
 /**
  * Live door panels and laser beams, plus the glimpse timing glyphs:
@@ -23,6 +40,9 @@ export class HazardView {
   private tick = -1;
   private plateMask = -1;
   private showGlyphs = true;
+  private dotStrips: DotStrip[] = [];
+  private plateCycles: CycleSpec[] = [];
+  private readonly scratch: TileRect = { x: 0, y: 0, w: 0, h: 0 };
 
   constructor(scene: Phaser.Scene, map: HazardMap, palette: Palette) {
     this.map = map;
@@ -34,8 +54,28 @@ export class HazardView {
 
   layout(metrics: BoardMetrics): void {
     this.metrics = metrics;
+    this.rebuildCache();
     this.drawGlyphs();
     this.tick = -1;
+  }
+
+  /** Precomputes glyph geometry and plate door cycles once per layout (P1). */
+  private rebuildCache(): void {
+    const p = this.palette;
+    this.dotStrips = [];
+    for (const [cycles, color] of [
+      [this.map.hazards.doors, p.doorDetail],
+      [this.map.hazards.lasers, p.laser],
+    ] as const) {
+      for (const cycle of cycles) {
+        const geom = this.dotGeometry(cycle);
+        if (geom !== null) this.dotStrips.push({ cycle, geom, color });
+      }
+    }
+    this.plateCycles = this.map.hazards.plates.map((link) => ({
+      pos: link.door,
+      ...LOCKED_PLATE_CYCLE,
+    }));
   }
 
   setGlyphsVisible(visible: boolean): void {
@@ -56,22 +96,16 @@ export class HazardView {
     this.drawLive();
   }
 
-  private tileRect(
-    c: CycleSpec,
-    a0: number,
-    a1: number,
-    b0: number,
-    b1: number,
-  ): { x: number; y: number; w: number; h: number } | null {
+  private tileRect(c: CycleSpec, a0: number, a1: number, b0: number, b1: number): TileRect | null {
     const m = this.metrics;
     if (m === null) return null;
-    const r = acrossRect(corridorAxis(this.grid, c.pos.x, c.pos.y), a0, a1, b0, b1);
-    return {
-      x: m.x + (c.pos.x + r.x) * m.tile,
-      y: m.y + (c.pos.y + r.y) * m.tile,
-      w: r.w * m.tile,
-      h: r.h * m.tile,
-    };
+    const r = acrossRect(corridorAxis(this.grid, c.pos.x, c.pos.y), a0, a1, b0, b1, this.scratch);
+    const out = this.scratch;
+    out.x = m.x + (c.pos.x + r.x) * m.tile;
+    out.y = m.y + (c.pos.y + r.y) * m.tile;
+    out.w = r.w * m.tile;
+    out.h = r.h * m.tile;
+    return out;
   }
 
   private drawPanel(g: Phaser.GameObjects.Graphics, c: CycleSpec, locked: boolean): void {
@@ -127,9 +161,7 @@ export class HazardView {
     }
   }
 
-  private dotGeometry(
-    c: CycleSpec,
-  ): { x0: number; y: number; step: number; r: number; n: number } | null {
+  private dotGeometry(c: CycleSpec): DotGeometry | null {
     const m = this.metrics;
     const n = cyclePeriod(c);
     if (m === null || n < 2 || n > HEIST_RULES.maxGlyphTicks) return null;
@@ -150,19 +182,11 @@ export class HazardView {
     g.clear();
     if (m === null) return;
     const p = this.palette;
-    const strips: [readonly CycleSpec[], number][] = [
-      [this.map.hazards.doors, p.doorDetail],
-      [this.map.hazards.lasers, p.laser],
-    ];
-    for (const [cycles, color] of strips) {
-      for (const c of cycles) {
-        const d = this.dotGeometry(c);
-        if (d === null) continue;
-        for (let k = 0; k < d.n; k++) {
-          const x = d.x0 + k * d.step;
-          if (cycleActive(c, k)) g.fillStyle(color, 1).fillCircle(x, d.y, d.r);
-          else g.lineStyle(1, color, 0.9).strokeCircle(x, d.y, d.r);
-        }
+    for (const { cycle, geom: d, color } of this.dotStrips) {
+      for (let k = 0; k < d.n; k++) {
+        const x = d.x0 + k * d.step;
+        if (cycleActive(cycle, k)) g.fillStyle(color, 1).fillCircle(x, d.y, d.r);
+        else g.lineStyle(1, color, 0.9).strokeCircle(x, d.y, d.r);
       }
     }
     // Plate -> door links (dotted line).
@@ -190,23 +214,14 @@ export class HazardView {
     const t = this.tick;
     const hz = this.map.hazards;
     for (const c of hz.doors) if (!cycleActive(c, t)) this.drawPanel(g, c, false);
-    hz.plates.forEach((link, i) => {
-      if ((this.plateMask & (1 << i)) === 0)
-        this.drawPanel(g, { pos: link.door, on: 0, off: 1, offset: 0 }, true);
+    this.plateCycles.forEach((c, i) => {
+      if ((this.plateMask & (1 << i)) === 0) this.drawPanel(g, c, true);
     });
     for (const c of hz.lasers) if (cycleActive(c, t)) this.drawBeam(g, c);
     if (!this.showGlyphs) return;
-    const p = this.palette;
-    for (const [cycles, color] of [
-      [hz.doors, p.doorDetail],
-      [hz.lasers, p.laser],
-    ] as const) {
-      for (const c of cycles) {
-        const d = this.dotGeometry(c);
-        if (d === null) continue;
-        const k = ((t % d.n) + d.n) % d.n;
-        g.lineStyle(1.5, color, 1).strokeCircle(d.x0 + k * d.step, d.y, d.r + 2);
-      }
+    for (const { geom: d, color } of this.dotStrips) {
+      const k = ((t % d.n) + d.n) % d.n;
+      g.lineStyle(1.5, color, 1).strokeCircle(d.x0 + k * d.step, d.y, d.r + 2);
     }
   }
 }

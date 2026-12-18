@@ -47,9 +47,27 @@ function drawWall(ctx: Ctx, x: number, y: number, s: number, p: Palette): void {
 
 type Axis = 'horizontal' | 'vertical' | null;
 
+/** Reusable rect (tile fractions) so drawing a room allocates nothing per tile. */
+export interface TileRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const JAMB_RANGES: readonly (readonly [number, number])[] = [
+  [0, 0.14],
+  [0.86, 1],
+];
+const EMITTER_RANGES: readonly (readonly [number, number])[] = [
+  [0.04, 0.18],
+  [0.82, 0.96],
+];
+
 /**
  * Rect in tile fractions, with `a0..a1` measured ACROSS the corridor and `b0..b1` ALONG it.
  * For a vertical corridor (walls left and right) "across" is x; for a horizontal one it is y.
+ * Pass `out` to reuse a scratch rect instead of allocating.
  */
 export function acrossRect(
   axis: Axis,
@@ -57,37 +75,57 @@ export function acrossRect(
   a1: number,
   b0: number,
   b1: number,
-): { x: number; y: number; w: number; h: number } {
-  return axis === 'horizontal'
-    ? { x: b0, y: a0, w: b1 - b0, h: a1 - a0 }
-    : { x: a0, y: b0, w: a1 - a0, h: b1 - b0 };
+  out: TileRect = { x: 0, y: 0, w: 0, h: 0 },
+): TileRect {
+  if (axis === 'horizontal') {
+    out.x = b0;
+    out.y = a0;
+    out.w = b1 - b0;
+    out.h = a1 - a0;
+  } else {
+    out.x = a0;
+    out.y = b0;
+    out.w = a1 - a0;
+    out.h = b1 - b0;
+  }
+  return out;
 }
 
 /** Static door frame: two jambs against the walls. The panel is drawn live by HazardView. */
-function drawDoor(ctx: Ctx, x: number, y: number, s: number, axis: Axis, p: Palette): void {
+function drawDoor(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  s: number,
+  axis: Axis,
+  p: Palette,
+  scratch: TileRect,
+): void {
   ctx.fillStyle = cssColor(p.doorDetail);
-  for (const [a0, a1] of [
-    [0, 0.14],
-    [0.86, 1],
-  ] as const) {
-    const r = acrossRect(axis, a0, a1, 0.3, 0.7);
+  for (const [a0, a1] of JAMB_RANGES) {
+    const r = acrossRect(axis, a0, a1, 0.3, 0.7, scratch);
     roundRect(ctx, x + r.x * s, y + r.y * s, r.w * s, r.h * s, s * 0.04);
     ctx.fill();
   }
   ctx.strokeStyle = cssRgba(p.doorDetail, 0.35);
   ctx.lineWidth = Math.max(1, s * 0.03);
-  const t = acrossRect(axis, 0.14, 0.86, 0.5, 0.5);
+  const t = acrossRect(axis, 0.14, 0.86, 0.5, 0.5, scratch);
   line(ctx, x + t.x * s, y + t.y * s, x + (t.x + t.w) * s, y + (t.y + t.h) * s);
 }
 
 /** Static laser emitters against the walls. The beam is drawn live by HazardView. */
-function drawLaser(ctx: Ctx, x: number, y: number, s: number, axis: Axis, p: Palette): void {
+function drawLaser(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  s: number,
+  axis: Axis,
+  p: Palette,
+  scratch: TileRect,
+): void {
   ctx.fillStyle = cssColor(p.laser);
-  for (const [a0, a1] of [
-    [0.04, 0.18],
-    [0.82, 0.96],
-  ] as const) {
-    const r = acrossRect(axis, a0, a1, 0.38, 0.62);
+  for (const [a0, a1] of EMITTER_RANGES) {
+    const r = acrossRect(axis, a0, a1, 0.38, 0.62, scratch);
     roundRect(ctx, x + r.x * s, y + r.y * s, r.w * s, r.h * s, s * 0.04);
     ctx.fill();
   }
@@ -187,6 +225,7 @@ export function drawTile(
   alt: boolean,
   palette: Palette,
   axis: Axis = null,
+  scratch: TileRect = { x: 0, y: 0, w: 0, h: 0 },
 ): void {
   if (kind === Tile.Wall) {
     drawWall(ctx, x, y, size, palette);
@@ -195,10 +234,10 @@ export function drawTile(
   drawFloor(ctx, x, y, size, alt, palette);
   switch (kind) {
     case Tile.Door:
-      drawDoor(ctx, x, y, size, axis, palette);
+      drawDoor(ctx, x, y, size, axis, palette, scratch);
       break;
     case Tile.Laser:
-      drawLaser(ctx, x, y, size, axis, palette);
+      drawLaser(ctx, x, y, size, axis, palette, scratch);
       break;
     case Tile.Loot:
       drawLoot(ctx, x, y, size, palette);
@@ -223,11 +262,22 @@ export function drawTile(
 /** Draws the whole room into a canvas of (grid.width * tilePx) square device pixels. */
 export function drawRoom(ctx: Ctx, grid: Grid, tilePx: number, palette: Palette): void {
   ctx.clearRect(0, 0, grid.width * tilePx, grid.height * tilePx);
+  const scratch: TileRect = { x: 0, y: 0, w: 0, h: 0 };
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
       const kind = tileAt(grid, x, y);
       const axis = kind === Tile.Door || kind === Tile.Laser ? corridorAxis(grid, x, y) : null;
-      drawTile(ctx, kind, x * tilePx, y * tilePx, tilePx, (x + y) % 2 === 1, palette, axis);
+      drawTile(
+        ctx,
+        kind,
+        x * tilePx,
+        y * tilePx,
+        tilePx,
+        (x + y) % 2 === 1,
+        palette,
+        axis,
+        scratch,
+      );
     }
   }
 }

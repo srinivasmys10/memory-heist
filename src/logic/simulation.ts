@@ -574,31 +574,27 @@ const DIR_SET: readonly string[] = ['up', 'right', 'down', 'left'];
 /** Validates untyped data (scene data now, saved runs in M7) as a SimSnapshot. */
 export function isSimSnapshot(value: unknown): value is SimSnapshot {
   if (!isRecord(value)) return false;
-  if (value['version'] !== 1 || typeof value['seed'] !== 'string') return false;
-  if (typeof value['tier'] !== 'number' || typeof value['timeMs'] !== 'number') return false;
-  const options = value['options'];
-  if (!isRecord(options) || typeof options['glimpseMultiplier'] !== 'number') return false;
-  const peeks = options['peekAllowance'];
+  if (value.version !== 1 || typeof value.seed !== 'string') return false;
+  if (typeof value.tier !== 'number' || typeof value.timeMs !== 'number') return false;
+  const options = value.options;
+  if (!isRecord(options) || typeof options.glimpseMultiplier !== 'number') return false;
+  const peeks = options.peekAllowance;
   if (peeks !== undefined && typeof peeks !== 'number') return false;
   for (const key of ['noGuards', 'noPeek']) {
     const flag = options[key];
     if (flag !== undefined && typeof flag !== 'boolean') return false;
   }
-  const timerScale = options['timerScale'];
+  const timerScale = options.timerScale;
   if (timerScale !== undefined && (typeof timerScale !== 'number' || !Number.isFinite(timerScale)))
     return false;
-  const log = value['log'];
+  const log = value.log;
   if (!Array.isArray(log)) return false;
   let last = 0;
   for (const entry of log as unknown[]) {
-    if (!isRecord(entry) || typeof entry['t'] !== 'number' || entry['t'] < last) return false;
-    last = entry['t'];
-    if (entry['kind'] === 'ready' || entry['kind'] === 'peek') continue;
-    if (
-      entry['kind'] !== 'move' ||
-      typeof entry['dir'] !== 'string' ||
-      !DIR_SET.includes(entry['dir'])
-    )
+    if (!isRecord(entry) || typeof entry.t !== 'number' || entry.t < last) return false;
+    last = entry.t;
+    if (entry.kind === 'ready' || entry.kind === 'peek') continue;
+    if (entry.kind !== 'move' || typeof entry.dir !== 'string' || !DIR_SET.includes(entry.dir))
       return false;
   }
   return true;

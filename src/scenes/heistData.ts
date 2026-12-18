@@ -53,9 +53,9 @@ export function readOverrides(data: object): HeistOverrides {
   if (typeof raw !== 'object' || raw === null) return DEFAULT_HEIST_OVERRIDES;
   const record = raw as Record<string, unknown>;
   return {
-    noGuards: record['noGuards'] === true,
-    noPeek: record['noPeek'] === true,
-    fastTimer: record['fastTimer'] === true,
+    noGuards: record.noGuards === true,
+    noPeek: record.noPeek === true,
+    fastTimer: record.fastTimer === true,
   };
 }
 

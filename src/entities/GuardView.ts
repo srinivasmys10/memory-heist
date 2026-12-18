@@ -74,11 +74,13 @@ export class GuardView {
   }
 
   setVisible(visible: boolean): void {
+    if (visible === this.visible) return;
     this.visible = visible;
     this.applyVisibility();
   }
 
   setRoutesVisible(visible: boolean): void {
+    if (visible === this.routesVisible) return;
     this.routesVisible = visible;
     this.applyVisibility();
   }
