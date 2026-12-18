@@ -54,7 +54,7 @@ export class ProfilePickerScene extends StubScene {
     const store = getStore();
     const p = this.palette;
     const list: StubAction[] = store.profiles.map((profile) => ({
-      label: `${profile.name} · Tier ${profile.currentTier}${profile.id === store.activeProfile?.id ? ' ✓' : ''}`,
+      label: `${profile.name} · Tier ${profile.currentTier} (up to ${profile.unlockedTier} unlocked)${profile.id === store.activeProfile?.id ? ' ✓' : ''}`,
       variant: profile.id === store.activeProfile?.id ? 'primary' : 'secondary',
       icon: (g, cx, cy, r) => {
         drawAvatar(g, profile.avatar, cx, cy, r, p.playerEdge);

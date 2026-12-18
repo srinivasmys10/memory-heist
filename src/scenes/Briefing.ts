@@ -4,6 +4,7 @@ import { dailySeed, utcDayKey } from '../logic/daily';
 import { formatScore } from '../logic/scoring';
 import { getSettings, getStore } from '../storage/store';
 import { heistPool } from '../workers/heistPool';
+import { seedDialog } from '../ui/Dialog';
 import { StubScene, type StubAction } from './BaseScene';
 import { randomSeed, readMode, readSeed, readTier } from './heistData';
 
@@ -23,6 +24,8 @@ export class BriefingScene extends StubScene {
   private seed = '';
   private preparing: Promise<unknown> = Promise.resolve();
   private starting = false;
+  /** Set when the seed was chosen via the Custom seed dialog. */
+  private customSeed = false;
 
   constructor() {
     super(SCENES.briefing, { heading: 'Heist briefing', blurb: '', milestone: '' });
@@ -58,7 +61,10 @@ export class BriefingScene extends StubScene {
 
   /** Picks the seed now and builds the heist off the main thread (workers/heistPool.ts). */
   private prepare(): void {
-    this.seed = this.fixed?.seed ?? (this.mode === 'daily' ? dailySeed(new Date()) : randomSeed());
+    if (this.fixed !== null) this.seed = this.fixed.seed;
+    else if (this.mode === 'daily') this.seed = dailySeed(new Date());
+    else if (!this.customSeed) this.seed = randomSeed();
+    // else: a custom seed from the Custom seed… dialog is kept.
     this.preparing = heistPool()
       .prepare(this.seed, this.tier)
       .catch(() => undefined); // The game screen handles a failure.
@@ -77,7 +83,10 @@ export class BriefingScene extends StubScene {
       lines.push(
         `${utcDayKey(new Date())} (UTC) · ${c.label} · the same heist for every player today.`,
       );
-    else lines.push(c.label);
+    else {
+      lines.push(c.label);
+      lines.push(`Seed ${this.seed}${this.customSeed ? ' (custom)' : ''}`);
+    }
     lines.push(
       `Room ${c.gridSize}×${c.gridSize} · Loot ${c.lootCount} · Glimpse ${c.glimpseMs / 1000}s · Time ${c.executeMs / 1000}s`,
     );
@@ -147,20 +156,33 @@ export class BriefingScene extends StubScene {
       },
     };
     const unlocked = getStore().unlockedTier(UNLOCK_ALL);
-    if (mode !== 'new' || this.fixed !== null || unlocked <= 1) return [start];
-    const tierLabel = (): string => `Tier ${this.tier} of ${unlocked} unlocked (change)`;
-    return [
-      start,
-      {
-        label: tierLabel(),
-        onPress: (button) => {
-          if (this.starting) return;
-          chosenTier = (this.tier % unlocked) + 1;
-          button.setLabel(tierLabel());
-          this.prepare();
-          this.setBlurb(this.describe());
+    const list: StubAction[] = [start];
+    if (mode === 'new' && this.fixed === null) {
+      list.push({
+        label: 'Custom seed…',
+        onPress: () => {
+          void seedDialog().then((result) => {
+            if (result === null || this.starting) return;
+            this.seed = result.seed;
+            this.customSeed = true;
+            this.prepare();
+            this.setBlurb(this.describe());
+          });
         },
+      });
+    }
+    if (mode !== 'new' || this.fixed !== null || unlocked <= 1) return list;
+    const tierLabel = (): string => `Tier ${this.tier} of ${unlocked} unlocked (change)`;
+    list.push({
+      label: tierLabel(),
+      onPress: (button) => {
+        if (this.starting) return;
+        chosenTier = (this.tier % unlocked) + 1;
+        button.setLabel(tierLabel());
+        this.prepare();
+        this.setBlurb(this.describe());
       },
-    ];
+    });
+    return list;
   }
 }

@@ -149,6 +149,10 @@ export class SettingsScene extends StubScene {
             (s) => `Extended glimpse: ${s.glimpseAssist > 1 ? `×${s.glimpseAssist}` : 'Off'}`,
             (s) => ({ glimpseAssist: cycle<number>(ASSISTS.glimpseMultipliers, s.glimpseAssist) }),
           ),
+          this.toggle(
+            (s) => `Safe route: ${s.showSafeRoute ? 'On' : 'Off'}`,
+            (s) => ({ showSafeRoute: !s.showSafeRoute }),
+          ),
         ];
       case 'data':
         return [

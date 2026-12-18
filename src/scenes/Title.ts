@@ -129,6 +129,7 @@ export class TitleScene extends BaseScene {
     const profile = store.activeProfile;
     const run = store.activeRun;
     const tier = store.currentTier;
+    const unlocked = store.unlockedTier();
     const items: MenuItem[] = [];
     if (run !== null) {
       items.push({
@@ -146,7 +147,7 @@ export class TitleScene extends BaseScene {
       };
     items.push(
       {
-        label: `Continue · Tier ${tier}`,
+        label: `Continue · Tier ${tier} (up to ${unlocked} unlocked)`,
         variant: run === null ? 'primary' : 'secondary',
         run: start({ mode: 'continue' }),
       },

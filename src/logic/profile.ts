@@ -46,6 +46,8 @@ export interface Settings {
   readonly colorBlind: boolean;
   /** Extended-glimpse multiplier: one of ASSISTS.glimpseMultipliers (1 = off). */
   readonly glimpseAssist: number;
+  /** Show the safest-route overlay (G1) and its Heat marks during a heist. */
+  readonly showSafeRoute: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highContrast: false,
   colorBlind: false,
   glimpseAssist: 1,
+  showSafeRoute: false,
 };
 
 export function cuesEnabled(settings: Settings, tierDefault: boolean): boolean {
@@ -232,6 +235,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     highContrast: bool('highContrast'),
     colorBlind: bool('colorBlind'),
     glimpseAssist: typeof assist === 'number' && assists.includes(assist) ? assist : 1,
+    showSafeRoute: bool('showSafeRoute'),
   };
 }
 

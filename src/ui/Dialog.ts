@@ -7,6 +7,7 @@
  * pointer listeners (and the page gesture locks in main.ts) never see them.
  */
 import { SAVE } from '../config/constants';
+import { normalizeSeed } from '../logic/rng';
 import { AVATAR_COLORS } from '../config/palette';
 import { AVATAR_SHAPES, type Avatar } from '../logic/profile';
 import type { ExportBundle, ImportResult } from '../logic/saveCodec';
@@ -292,6 +293,62 @@ export function profileDialog(o: ProfileDialogOptions): Promise<ProfileInput | '
     if (o.cancellable) s.button('Cancel', 'secondary', cancel);
     input.focus();
     input.select();
+  });
+}
+
+// ---------------------------------------------------------------- seed
+
+export interface SeedDialogResult {
+  readonly seed: string;
+}
+
+/** Ask for a heist seed, validated like any other seed input. */
+export function seedDialog(initial?: string): Promise<SeedDialogResult | null> {
+  return new Promise((resolve) => {
+    const s = shell('Custom seed', () => {
+      s.close();
+      resolve(null);
+    });
+    s.body.append(
+      paragraph(
+        'A seed picks the heist (seed, tier). The same seed + tier is the same room for everyone.',
+      ),
+    );
+    const input = el('input', 'dialog__input');
+    input.type = 'text';
+    input.value = initial ?? '';
+    input.setAttribute('autocomplete', 'off');
+    input.spellcheck = false;
+    input.setAttribute('aria-label', 'Seed');
+    const message = el('div', 'dialog__message');
+    message.setAttribute('role', 'alert');
+    s.body.append(input, message);
+    const showError = (): void => {
+      message.replaceChildren();
+      message.className = 'dialog__message dialog__message--error';
+      message.append(paragraph('Enter 1-12 lowercase letters or digits.'));
+    };
+    const confirm = (): void => {
+      const seed = normalizeSeed(input.value);
+      if (seed === null) {
+        showError();
+        return;
+      }
+      s.close();
+      resolve({ seed });
+    };
+    s.button('Set seed', 'primary', confirm);
+    s.button('Cancel', 'secondary', () => {
+      s.close();
+      resolve(null);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirm();
+      }
+    });
+    input.focus();
   });
 }
 
