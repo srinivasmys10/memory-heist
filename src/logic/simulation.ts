@@ -209,18 +209,26 @@ export class Simulation {
     return this.peekAllowance - this.s.peeksUsed;
   }
 
-  /** Ms until a peek can be used (0 = now), or null when none are left or not in execute. */
+  /** Ms until a peek can be used (0 = now), or null when none are left or not in execute.
+   * Peeks are also available during the planning phase (G4), immediately. */
   get peekReadyInMs(): number | null {
     const s = this.s;
-    if (this.peeksLeft <= 0 || s.phase !== 'execute') return null;
-    const unlock = (s.executeStartMs ?? 0) + HEIST_RULES.peekDelayMs;
+    if (this.peeksLeft <= 0) return null;
+    if (s.phase !== 'execute' && s.phase !== 'planning') return null;
+    const base = s.phase === 'planning' ? (s.phaseStartMs ?? 0) : (s.executeStartMs ?? 0);
+    const delay = s.phase === 'planning' ? 0 : HEIST_RULES.peekDelayMs;
+    const unlock = base + delay;
     return Math.max(0, unlock - s.timeMs, (s.peekEndMs ?? 0) - s.timeMs);
   }
 
   /** The room is being shown by a peek right now. */
   get peeking(): boolean {
     const s = this.s;
-    return s.phase === 'execute' && s.peekEndMs !== null && s.timeMs < s.peekEndMs;
+    return (
+      (s.phase === 'execute' || s.phase === 'planning') &&
+      s.peekEndMs !== null &&
+      s.timeMs < s.peekEndMs
+    );
   }
 
   get lootTotal(): number {

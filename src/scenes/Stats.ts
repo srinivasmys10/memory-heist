@@ -11,7 +11,7 @@ import { computeStatsLayout } from '../ui/layout';
 import { BaseScene } from './BaseScene';
 
 type Range = 'days' | 'heists';
-type View = 'charts' | 'bests' | 'achievements';
+type View = 'charts' | 'bests' | 'achievements' | 'daily';
 
 function duration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
@@ -81,12 +81,18 @@ export class StatsScene extends BaseScene {
         },
       }),
       new Button(this, {
-        label: this.view === 'charts' ? 'Personal bests' : 'Achievements',
+        label: this.viewLabel(),
         palette: p,
         onPress: (b) => {
           this.view =
-            this.view === 'charts' ? 'bests' : this.view === 'bests' ? 'achievements' : 'charts';
-          b.setLabel(this.view === 'charts' ? 'Personal bests' : 'Achievements');
+            this.view === 'charts'
+              ? 'bests'
+              : this.view === 'bests'
+                ? 'achievements'
+                : this.view === 'achievements'
+                  ? 'daily'
+                  : 'charts';
+          b.setLabel(this.viewLabel());
           this.layout(this.lastWidth, this.lastHeight);
         },
       }),
@@ -192,6 +198,32 @@ export class StatsScene extends BaseScene {
     return lines;
   }
 
+  /** Label of the view-cycle button: what pressing it will show next. */
+  private viewLabel(): string {
+    switch (this.view) {
+      case 'charts':
+        return 'Personal bests';
+      case 'bests':
+        return 'Achievements';
+      case 'achievements':
+        return 'Daily';
+      case 'daily':
+        return 'Charts';
+    }
+  }
+
+  private dailyLines(): string[] {
+    const store = getStore();
+    const profile = store.activeProfile;
+    if (profile === null) return [];
+    return profile.daily.entries
+      .slice(-20)
+      .map(
+        (e) =>
+          `${shortDay(e.day)} · ${'★'.repeat(e.stars)}${e.outcome === 'escaped' ? ' ✓' : ''} ${formatScore(e.score)}`,
+      );
+  }
+
   private achievementLines(): string[] {
     const store = getStore();
     const profile = store.activeProfile;
@@ -233,7 +265,12 @@ export class StatsScene extends BaseScene {
     this.speed.setVisible(charts);
     this.accuracy.layout(l.charts[0]);
     this.speed.layout(l.charts[1]);
-    const lines = this.view === 'achievements' ? this.achievementLines() : this.bestsLines();
+    const lines =
+      this.view === 'achievements'
+        ? this.achievementLines()
+        : this.view === 'daily'
+          ? this.dailyLines()
+          : this.bestsLines();
     const panel = l.panel;
     const lineHeight = 26;
     const twoColumns = lines.length * lineHeight > panel.height && panel.width >= 360;
@@ -241,7 +278,9 @@ export class StatsScene extends BaseScene {
     const header =
       this.view === 'achievements'
         ? 'Achievements'
-        : 'Personal bests (extended-glimpse runs excluded)';
+        : this.view === 'daily'
+          ? 'Daily Heist'
+          : 'Personal bests (extended-glimpse runs excluded)';
     const colWidth = twoColumns ? Math.floor((panel.width - 16) / 2) : panel.width;
     this.bestsLeft
       .setText([header, ...lines.slice(0, half)].join('\n'))

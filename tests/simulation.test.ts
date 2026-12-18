@@ -425,6 +425,23 @@ describe('peek', () => {
     expect(restored.peeksLeft).toBe(1);
   });
 
+  it('allows a peek during the planning phase (G4)', () => {
+    const h = generateHeist('peekplan1', 3);
+    const sim = new Simulation(h, {
+      glimpseMultiplier: 1,
+      peekAllowance: h.config.peekCharges,
+    });
+    sim.advance(h.config.glimpseMs + HEIST_RULES.blackoutMs);
+    expect(sim.state.phase).toBe('planning');
+    expect(sim.peekReadyInMs).toBe(0);
+    expect(sim.apply({ t: sim.state.timeMs, kind: 'peek' })).toBe(true);
+    expect(sim.peeking).toBe(true);
+    sim.advance(sim.state.timeMs + HEIST_RULES.peekMs);
+    expect(sim.peeking).toBe(false);
+    // The peek counted against the allowance.
+    expect(sim.peeksLeft).toBe(h.config.peekCharges - 1);
+  });
+
   it('old snapshots without a peek allowance still restore (no peeks)', () => {
     const sim = new Simulation(generateHeist('peek02', 5));
     toExecute(sim);

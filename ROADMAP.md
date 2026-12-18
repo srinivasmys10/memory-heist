@@ -14,7 +14,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 - [x] **G3: Custom seed picker on the Briefing screen.** Let the player type a seed (and tier)
       instead of only picking a random seed / tier cycle.
       Files: `src/scenes/Briefing.ts`, `src/scenes/heistData.ts`, `src/logic/rng.ts`.
-- [ ] **G4: Peek available during the planning phase.** Peeks currently only start after the
+- [x] **G4: Peek available during the planning phase.** Peeks currently only start after the
       execute phase begins (5 s delay). Allow peeking in the planning phase too.
       Files: `src/logic/simulation.ts`, `src/scenes/Game.ts`.
 - [ ] **G5: Difficulty override modes.** Toggleable per-run options: no guards, no peek,
@@ -30,14 +30,14 @@ Legend: `- [ ]` not started, `- [x]` done.
       flag from `ProfileSave.history` (3-star escapes, zero-Heat escapes, zero-bump escapes,
       daily streak, peek earnings) and show them in Stats/Profile.
       Files: `src/logic/achievements.ts` (new), `src/scenes/Stats.ts`, `src/logic/profile.ts`.
-- [ ] **M2: Tier unlock indicators.** Show which tiers are unlocked (from
+- [x] **M2: Tier unlock indicators.** Show which tiers are unlocked (from
       `ProfileSave.unlockedTier`) on the Title / ProfilePicker screens.
       Files: `src/scenes/Title.ts`, `src/scenes/ProfilePicker.ts`.
 - [ ] **M3: Profile comparison.** Compare two profiles: shared best score per tier, common
       Daily Heist days, merged totals.
       Files: `src/logic/profile.ts` (`mergeProfiles` is the model), `src/ui/Dialog.ts`,
       `src/scenes/Stats.ts`.
-- [ ] **M4: Daily calendar heatmap.** Render the Daily Heist results as a month/day heatmap
+- [x] **M4: Daily calendar heatmap.** Render the Daily Heist results as a month/day heatmap
       in Stats.
       Files: `src/logic/metrics.ts`, `src/scenes/Stats.ts`, `src/ui/Chart.ts`.
 
