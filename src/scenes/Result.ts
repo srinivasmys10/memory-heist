@@ -113,6 +113,11 @@ export class ResultScene extends BaseScene {
   private replayTick = 0;
   private endTick = 0;
   private hold = 0;
+  private replayTimer: Phaser.Time.TimerEvent | null = null;
+  private replayTickMs = 0;
+  private replaySpeedIndex = 1;
+  private replayPlaying = true;
+  private replayLoop = true;
 
   constructor() {
     super(SCENES.result);
@@ -187,6 +192,28 @@ export class ResultScene extends BaseScene {
           this.layout(this.lastWidth, this.lastHeight);
         },
       });
+      if (!this.reducedMotion) {
+        actions.push({
+          label: 'Step',
+          run: () => {
+            this.stepOnce();
+          },
+        });
+        actions.push({
+          label: `Speed ×${this.replaySpeed()}`,
+          run: (button) => {
+            this.cycleReplaySpeed();
+            button.setLabel(`Speed ×${this.replaySpeed()}`);
+          },
+        });
+        actions.push({
+          label: 'Loop: On',
+          run: (button) => {
+            this.replayLoop = !this.replayLoop;
+            button.setLabel(this.replayLoop ? 'Loop: On' : 'Loop: Off');
+          },
+        });
+      }
     }
     actions.push({
       label: 'Home',
@@ -210,13 +237,50 @@ export class ResultScene extends BaseScene {
     // Replay: step through the ticks, hold on the end, loop. Static end state under reduced motion.
     this.replayTick = this.reducedMotion ? this.endTick : 0;
     this.hold = 0;
+    this.replayTimer = null;
+    this.replayTickMs = 0;
+    this.replaySpeedIndex = 1;
+    this.replayPlaying = true;
+    this.replayLoop = true;
     if (r !== null && !this.reducedMotion && this.endTick > 0) {
-      const tickMs = Math.max(
+      this.replayTickMs = Math.max(
         FOG.replayMinTickMs,
         Math.min(r.sim.heist.config.tickMs, FOG.replayTargetMs / this.endTick),
       );
-      this.time.addEvent({ delay: tickMs, loop: true, callback: this.stepReplay });
+      this.startReplayTimer();
     }
+  }
+
+  private replaySpeed(): number {
+    return [0.5, 1, 2, 4][this.replaySpeedIndex] ?? 1;
+  }
+
+  private startReplayTimer(): void {
+    this.replayTimer?.remove(false);
+    this.replayTimer = null;
+    if (this.reducedMotion || this.endTick <= 0 || !this.replayPlaying) return;
+    this.replayTimer = this.time.addEvent({
+      delay: Math.max(16, Math.round(this.replayTickMs / this.replaySpeed())),
+      loop: true,
+      callback: this.stepReplay,
+    });
+  }
+
+  private cycleReplaySpeed(): void {
+    this.replaySpeedIndex = (this.replaySpeedIndex + 1) % 4;
+    this.replayPlaying = true;
+    this.startReplayTimer();
+  }
+
+  /** Q4: manual single-tick step; pauses the automatic replay until Speed is pressed again. */
+  private stepOnce(): void {
+    if (this.view !== 'reveal' || this.endTick <= 0) return;
+    this.replayPlaying = false;
+    this.replayTimer?.remove(false);
+    this.replayTimer = null;
+    this.hold = 0;
+    this.replayTick = this.replayTick >= this.endTick ? 0 : this.replayTick + 1;
+    this.drawReplay();
   }
 
   /** Rebuild, measure and score the run (already recorded by the Game scene). */
@@ -343,6 +407,12 @@ export class ResultScene extends BaseScene {
   private readonly stepReplay = (): void => {
     if (this.view !== 'reveal') return;
     if (this.replayTick >= this.endTick) {
+      if (!this.replayLoop) {
+        this.replayPlaying = false;
+        this.replayTimer?.remove(false);
+        this.replayTimer = null;
+        return;
+      }
       this.hold++;
       if (this.hold < FOG.replayHoldTicks) return;
       this.hold = 0;

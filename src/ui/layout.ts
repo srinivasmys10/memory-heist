@@ -815,10 +815,11 @@ export function prefersTouchUi(): boolean {
 }
 
 /** Short vibration where supported (Android Chrome); a silent no-op elsewhere (iOS Safari). */
-export function haptic(durationMs: number): void {
+export function haptic(pattern: number | readonly number[]): void {
   if (typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
   try {
-    navigator.vibrate(durationMs);
+    if (typeof pattern === 'number') navigator.vibrate(pattern);
+    else navigator.vibrate(pattern.slice());
   } catch {
     // Some browsers throw when vibration is blocked; haptics are optional.
   }

@@ -4,6 +4,7 @@ import { METRICS, MAX_TIER, PEEK } from '../src/config/tiers';
 import {
   DEFAULT_SETTINGS,
   applyResult,
+  compareProfiles,
   mergeProfiles,
   newProfile,
   sanitizeName,
@@ -307,5 +308,82 @@ describe('mergeProfiles', () => {
       expect(ab[key]).toEqual(ba[key]);
     }
     expect(ab.daily.entries).toEqual(ba.daily.entries);
+  });
+});
+
+describe('compareProfiles', () => {
+  const base = newProfile('a', 'Ada', { shape: 'circle', color: 0 }, NOW);
+
+  it('reports totals, shared days and best scores per tier', () => {
+    const mine: ProfileSave = {
+      ...base,
+      heistsPlayed: 4,
+      bests: {
+        '1': {
+          score: 1000,
+          stars: 2,
+          accuracy: 0.8,
+          executeUsedMs: 9000,
+          finishedAt: NOW,
+          recordId: 'x',
+        },
+        '2': {
+          score: 2000,
+          stars: 3,
+          accuracy: 1,
+          executeUsedMs: 8000,
+          finishedAt: NOW,
+          recordId: 'y',
+        },
+      },
+      daily: {
+        entries: [
+          { day: '2027-01-01', seed: 'aaaaaa', score: 100, stars: 1, outcome: 'escaped' },
+          { day: '2027-01-02', seed: 'bbbbbb', score: 200, stars: 2, outcome: 'escaped' },
+        ],
+        streak: 2,
+        bestStreak: 2,
+        lastDay: '2027-01-02',
+      },
+    };
+    const theirs: ProfileSave = {
+      ...newProfile('b', 'Bo', { shape: 'star', color: 1 }, NOW),
+      heistsPlayed: 7,
+      bests: {
+        '2': {
+          score: 2500,
+          stars: 3,
+          accuracy: 1,
+          executeUsedMs: 7000,
+          finishedAt: NOW,
+          recordId: 'z',
+        },
+        '3': {
+          score: 500,
+          stars: 1,
+          accuracy: 0.5,
+          executeUsedMs: 9000,
+          finishedAt: NOW,
+          recordId: 'w',
+        },
+      },
+      daily: {
+        entries: [{ day: '2027-01-02', seed: 'bbbbbb', score: 200, stars: 2, outcome: 'escaped' }],
+        streak: 1,
+        bestStreak: 1,
+        lastDay: '2027-01-02',
+      },
+    };
+    const c = compareProfiles(mine, theirs);
+    expect(c.name).toBe('Ada');
+    expect(c.otherName).toBe('Bo');
+    expect(c.mineHeists).toBe(4);
+    expect(c.theirHeists).toBe(7);
+    expect(c.mineDays).toBe(2);
+    expect(c.theirDays).toBe(1);
+    expect(c.sharedDays).toBe(1);
+    expect(c.tiers.map((t) => t.tier)).toEqual([1, 2, 3]);
+    expect(c.tiers.find((t) => t.tier === 2)).toEqual({ tier: 2, mine: 2000, theirs: 2500 });
+    expect(c.tiers.find((t) => t.tier === 1)?.theirs).toBeNull();
   });
 });

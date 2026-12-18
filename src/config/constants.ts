@@ -183,6 +183,10 @@ export const INPUT = {
   holdRepeatDelayMs: 320,
   holdRepeatIntervalMs: 150,
   hapticBumpMs: 12,
+  hapticLootMs: 18,
+  /** Escape: a short double pulse. Caught: one longer pulse. */
+  hapticEscapeMs: [18, 70, 18] as const,
+  hapticCaughtMs: 90,
 } as const;
 
 export const MOTION = {

@@ -16,8 +16,10 @@ import {
 const VIEWPORTS: readonly (readonly [number, number])[] = [
   [360, 640],
   [390, 844],
+  [540, 720],
   [844, 390],
   [768, 1024],
+  [1280, 720],
   [1440, 900],
 ];
 

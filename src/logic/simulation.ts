@@ -215,7 +215,7 @@ export class Simulation {
     const s = this.s;
     if (this.peeksLeft <= 0) return null;
     if (s.phase !== 'execute' && s.phase !== 'planning') return null;
-    const base = s.phase === 'planning' ? (s.phaseStartMs ?? 0) : (s.executeStartMs ?? 0);
+    const base = s.phase === 'planning' ? s.phaseStartMs : (s.executeStartMs ?? 0);
     const delay = s.phase === 'planning' ? 0 : HEIST_RULES.peekDelayMs;
     const unlock = base + delay;
     return Math.max(0, unlock - s.timeMs, (s.peekEndMs ?? 0) - s.timeMs);

@@ -1,7 +1,15 @@
 import { SCENES } from '../config/constants';
 import { getStore, type ImportMode } from '../storage/store';
 import { drawAvatar } from '../ui/Avatar';
-import { confirmDialog, exportDialog, importDialog, profileDialog } from '../ui/Dialog';
+import {
+  choiceDialog,
+  confirmDialog,
+  copyDialog,
+  exportDialog,
+  importDialog,
+  profileDialog,
+} from '../ui/Dialog';
+import { compareProfiles } from '../logic/profile';
 import { StubScene, type StubAction } from './BaseScene';
 
 function duration(ms: number): string {
@@ -91,6 +99,34 @@ export class ProfileScene extends StubScene {
             }
             store.applyImport(choice.result.profile, choice.mode);
             this.refresh();
+          });
+        },
+      },
+      {
+        label: 'Compare with another profile',
+        onPress: () => {
+          const others = store.profiles.filter((x) => x.id !== profile.id);
+          if (others.length === 0) return;
+          void choiceDialog(
+            'Compare profiles',
+            `Compare ${profile.name} with…`,
+            others.map((o) => ({ label: o.name, value: o.id })),
+          ).then((id) => {
+            if (id === null) return;
+            const other = store.profiles.find((x) => x.id === id);
+            if (other === undefined) return;
+            const c = compareProfiles(profile, other);
+            const lines = [
+              `${c.name}: ${c.mineHeists} heists · ${c.mineDays} Daily days`,
+              `${c.otherName}: ${c.theirHeists} heists · ${c.theirDays} Daily days`,
+              `Shared Daily days: ${c.sharedDays}`,
+              ...c.tiers.map((t) => `Tier ${t.tier}: ${t.mine ?? '–'} vs ${t.theirs ?? '–'}`),
+            ];
+            void copyDialog(
+              'Profile comparison',
+              `Best scores: ${c.name} vs ${c.otherName}.`,
+              lines.join('\n'),
+            );
           });
         },
       },

@@ -20,7 +20,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 - [ ] **G5: Difficulty override modes.** Toggleable per-run options: no guards, no peek,
       fast timer (custom heist options alongside `glimpseMultiplier` / `peekAllowance`).
       Files: `src/config/tiers.ts`, `src/logic/simulation.ts`, `src/scenes/Game.ts`.
-- [ ] **G6: Expanded phase teaching hints.** Hints that explain doors, lasers, plates and vents
+- [x] **G6: Expanded phase teaching hints.** Hints that explain doors, lasers, plates and vents
       when those hazards first matter.
       Files: `src/scenes/Game.ts` (`phaseHint`).
 
@@ -33,7 +33,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 - [x] **M2: Tier unlock indicators.** Show which tiers are unlocked (from
       `ProfileSave.unlockedTier`) on the Title / ProfilePicker screens.
       Files: `src/scenes/Title.ts`, `src/scenes/ProfilePicker.ts`.
-- [ ] **M3: Profile comparison.** Compare two profiles: shared best score per tier, common
+- [x] **M3: Profile comparison.** Compare two profiles: shared best score per tier, common
       Daily Heist days, merged totals.
       Files: `src/logic/profile.ts` (`mergeProfiles` is the model), `src/ui/Dialog.ts`,
       `src/scenes/Stats.ts`.
@@ -49,9 +49,9 @@ Legend: `- [ ]` not started, `- [x]` done.
 - [x] **Q2: Settings accessible mid-heist.** Open Settings from the Pause overlay to change
       sound, motion, controls, etc. while a heist is saved.
       Files: `src/scenes/Pause.ts`, `src/storage/store.ts`.
-- [ ] **Q3: Touch improvements.** Haptic patterns per action; hold-to-repeat on the D-pad.
+- [x] **Q3: Touch improvements.** Haptic patterns per action; hold-to-repeat on the D-pad.
       Files: `src/ui/Dpad.ts`, `src/audio/AudioEngine.ts`, `src/logic/input.ts`.
-- [ ] **Q4: Result replay controls.** Step through ticks, speed up, loop the result replay.
+- [x] **Q4: Result replay controls.** Step through ticks, speed up, loop the result replay.
       Files: `src/scenes/Result.ts`.
 
 ## Performance
@@ -65,9 +65,19 @@ Legend: `- [ ]` not started, `- [x]` done.
 - [ ] **T1: Playwright browser e2e.** Smoke tests for the main flows (launch → heist →
       result, offline PWA load, resume).
       Files: `tests/e2e/`, new devDependency.
-- [ ] **T2: Property/fuzz tests for determinism.** Random seeds: generator invariants,
+- [x] **T2: Property/fuzz tests for determinism.** Random seeds: generator invariants,
       solver finds a zero-Heat route, simulation replay reproduces the input log.
       Files: `tests/fuzz.test.ts`, existing pure modules.
-- [ ] **T3: More layout viewports.** Extend the pure layout tests beyond the current target
-      viewports.
+- [x] **T3: More layout viewports.** Added 540x720 and 1280x720 to the pure layout tests
+      (320x568 still needs layout work and is left for later).
       Files: `tests/layout.test.ts`.
+
+## Notes on the remaining items
+
+- **G5 (difficulty overrides):** needs new `HeistOptions` fields in `logic/simulation.ts`
+  (`noGuards`, `timerScale`) plus snapshot validation, Briefing toggles and Game wiring, and
+  tests; deferred to keep the deterministic simulation contract stable in this pass.
+- **P1 (draw batching):** needs profiling with `?perf` first; the entities already draw on
+  `Graphics` layers, so caching tiles/textures is the next step.
+- **T1 (Playwright e2e):** requires installing Playwright and browser binaries (network /
+  sandbox dependent), so it was not added here.

@@ -553,6 +553,51 @@ export function mergeProfiles(local: ProfileSave, incoming: ProfileSave): Profil
   };
 }
 
+// ---------------------------------------------------------------- comparison
+
+export interface TierComparison {
+  readonly tier: number;
+  /** Best score, or null when that profile has no best at this tier. */
+  readonly mine: number | null;
+  readonly theirs: number | null;
+}
+
+export interface ProfileComparison {
+  readonly name: string;
+  readonly otherName: string;
+  readonly tiers: readonly TierComparison[];
+  readonly mineHeists: number;
+  readonly theirHeists: number;
+  readonly mineDays: number;
+  readonly theirDays: number;
+  readonly sharedDays: number;
+}
+
+/** Compare two profiles without changing anything (M3). Pure. */
+export function compareProfiles(a: ProfileSave, b: ProfileSave): ProfileComparison {
+  const tiers = [...new Set([...Object.keys(a.bests), ...Object.keys(b.bests)])]
+    .map(Number)
+    .sort((x, y) => x - y)
+    .map((tier) => ({
+      tier,
+      mine: a.bests[String(tier)]?.score ?? null,
+      theirs: b.bests[String(tier)]?.score ?? null,
+    }));
+  const mineDays = new Set(a.daily.entries.map((e) => e.day));
+  const theirDays = new Set(b.daily.entries.map((e) => e.day));
+  const sharedDays = [...mineDays].filter((d) => theirDays.has(d)).length;
+  return {
+    name: a.name,
+    otherName: b.name,
+    tiers,
+    mineHeists: a.heistsPlayed,
+    theirHeists: b.heistsPlayed,
+    mineDays: mineDays.size,
+    theirDays: theirDays.size,
+    sharedDays,
+  };
+}
+
 export interface ProfileSummary {
   readonly name: string;
   readonly tier: number;

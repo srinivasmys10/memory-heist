@@ -513,6 +513,7 @@ export class GameScene extends BaseScene {
         return;
       case 'loot':
         audio.play('loot');
+        if (getSettings().haptics) haptic(INPUT.hapticLootMs);
         this.sparkle?.burst(this.centerX(event.at.x), this.centerY(event.at.y));
         this.flash(
           event.remaining === 0 ? 'Got it! Now find the exit.' : `Loot! ${event.remaining} to go.`,
@@ -530,6 +531,9 @@ export class GameScene extends BaseScene {
       case 'tick':
         return; // Guards, doors and lasers are drawn from the tick in syncWorld.
       case 'ended':
+        if (getSettings().haptics) {
+          haptic(event.outcome === 'escaped' ? INPUT.hapticEscapeMs : INPUT.hapticCaughtMs);
+        }
         this.finish();
         return;
     }
@@ -612,9 +616,23 @@ export class GameScene extends BaseScene {
     }
   }
 
+  /** One short sentence about the hazards present (G6): shown while the room is being taught. */
+  private hazardHint(): string {
+    const h = this.sim.heist.hazards;
+    const parts: string[] = [];
+    if (h.guards.length > 0) parts.push('guards patrol on a fixed beat');
+    if (h.doors.length > 0) parts.push('doors open and close on a timer');
+    if (h.lasers.length > 0) parts.push('lasers cycle on and off');
+    if (h.plates.length > 0) parts.push('a pressure plate opens its door for good');
+    if (h.vents.length > 0) parts.push('vents link two tiles');
+    return parts.length === 0 ? '' : `Watch for: ${parts.join('; ')}.`;
+  }
+
   private phaseHint(phase: Phase): string {
     const tutorial = this.sim.heist.config.tutorial;
     if (phase === 'execute' && this.sim.state.timeMs < this.flashUntil) return this.flashText;
+    const hazards = this.hazardHint();
+    const withHazards = (text: string): string => (hazards === '' ? text : `${text} ${hazards}`);
     const moving =
       this.sim.heist.hazards.guards.length +
         this.sim.heist.hazards.doors.length +
@@ -623,17 +641,23 @@ export class GameScene extends BaseScene {
     switch (phase) {
       case 'glimpse':
         if (moving) {
-          return `Preview · tick ${this.displayTick()}. In the dark everything restarts at tick 0 and keeps this beat. Labels show when each guard reaches the end of its route.`;
+          return withHazards(
+            `Preview · tick ${this.displayTick()}. In the dark everything restarts at tick 0 and keeps this beat. Labels show when each guard reaches the end of its route.`,
+          );
         }
-        return tutorial
-          ? "Memorise the walls, the loot and the exit. Press I'm ready (Space) when you have it."
-          : "Space or I'm ready when you have it.";
+        return withHazards(
+          tutorial
+            ? "Memorise the walls, the loot and the exit. Press I'm ready (Space) when you have it."
+            : "Space or I'm ready when you have it.",
+        );
       case 'blackout':
         return tutorial ? 'Lights out. Picture your route.' : '';
       case 'planning':
-        return tutorial
-          ? 'Plan your route. Moving starts when the timer ends, or press Go.'
-          : 'Plan your route.';
+        return withHazards(
+          tutorial
+            ? 'Plan your route. Moving starts when the timer ends, or press Go.'
+            : 'Plan your route.',
+        );
       case 'execute':
         if (this.sim.peekReadyInMs !== null)
           return `${movementHint(this.touchUi, getSettings().controlScheme)} Q or Peek shows the room for a moment.`;
