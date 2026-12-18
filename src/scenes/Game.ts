@@ -11,7 +11,7 @@ import { appBus } from '../logic/events';
 import { generateHeist, type Heist } from '../logic/generator';
 import { Tile, directionBetween, withTile, type Direction, type Grid } from '../logic/grid';
 import { FrameClock, MoveQueue, classifySwipe } from '../logic/input';
-import { cycleActive, hasHeatHazards } from '../logic/hazards';
+import { cycleActive } from '../logic/hazards';
 import { cuesEnabled, type ControlScheme } from '../logic/profile';
 import { evaluateRun } from '../logic/scoring';
 import { Simulation, isSimSnapshot, type Phase, type SimEvent } from '../logic/simulation';
@@ -91,7 +91,6 @@ export class GameScene extends BaseScene {
   private touchUi = false;
   private finished = false;
   private cuesOn = false;
-  private heatShown = false;
   /** Restored from a save: open paused so the player can get their bearings. */
   private pauseOnStart = false;
   private dust: Dust | null = null;
@@ -159,7 +158,6 @@ export class GameScene extends BaseScene {
     this.clock.reset();
     this.touchUi = prefersTouchUi();
     this.cuesOn = cuesEnabled(getSettings(), heist.config.cuesDefault);
-    this.heatShown = hasHeatHazards(heist.hazards);
 
     const p = this.palette;
     // Depth = creation order: room, hazards and guards under the fog; reveals, hover and the
@@ -512,7 +510,8 @@ export class GameScene extends BaseScene {
     if (key === this.hudKey) return;
     this.hudKey = key;
     this.hud.setTitle(this.phaseTitle(s.phase));
-    const heat = this.heatShown ? ` · Heat ${s.heat}/${HEIST_RULES.maxHeat}` : '';
+    // Heat is always shown (G2): it is part of the heist state, not an event.
+    const heat = ` · Heat ${s.heat}/${HEIST_RULES.maxHeat}`;
     this.hud.setStatus(`Loot ${s.lootCollected}/${sim.lootTotal}${heat} · Bumps ${s.bumps}`);
     this.hud.setAction(
       s.phase === 'glimpse' ? "I'm ready" : s.phase === 'planning' ? 'Go' : this.peekLabel(),

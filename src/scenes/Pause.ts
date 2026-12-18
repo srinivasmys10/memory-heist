@@ -35,6 +35,18 @@ export class PauseScene extends StubScene {
           this.scene.start(SCENES.game, restartData);
         },
       },
+      {
+        label: 'Settings',
+        onPress: () => {
+          this.go(SCENES.settings);
+        },
+      },
+      {
+        label: 'How to Play',
+        onPress: () => {
+          this.go(SCENES.howToPlay);
+        },
+      },
     ];
   }
 
