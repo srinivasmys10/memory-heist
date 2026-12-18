@@ -26,7 +26,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 
 ## Meta (progression, stats, profiles)
 
-- [ ] **M1: Achievements / perfect-run tracking.** Derive achievements and a "perfect run"
+- [x] **M1: Achievements / perfect-run tracking.** Derive achievements and a "perfect run"
       flag from `ProfileSave.history` (3-star escapes, zero-Heat escapes, zero-bump escapes,
       daily streak, peek earnings) and show them in Stats/Profile.
       Files: `src/logic/achievements.ts` (new), `src/scenes/Stats.ts`, `src/logic/profile.ts`.

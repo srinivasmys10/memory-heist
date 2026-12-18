@@ -1,6 +1,7 @@
 import type * as Phaser from 'phaser';
 import { SCENES, TYPE } from '../config/constants';
 import { MAX_TIER, METRICS } from '../config/tiers';
+import { achievementsFor } from '../logic/achievements';
 import { dailyTrend, heistTrend, type TrendPoint } from '../logic/metrics';
 import { formatScore } from '../logic/scoring';
 import { getStore } from '../storage/store';
@@ -10,7 +11,7 @@ import { computeStatsLayout } from '../ui/layout';
 import { BaseScene } from './BaseScene';
 
 type Range = 'days' | 'heists';
-type View = 'charts' | 'bests';
+type View = 'charts' | 'bests' | 'achievements';
 
 function duration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
@@ -80,11 +81,12 @@ export class StatsScene extends BaseScene {
         },
       }),
       new Button(this, {
-        label: 'Personal bests',
+        label: this.view === 'charts' ? 'Personal bests' : 'Achievements',
         palette: p,
         onPress: (b) => {
-          this.view = this.view === 'charts' ? 'bests' : 'charts';
-          b.setLabel(this.view === 'charts' ? 'Personal bests' : 'Charts');
+          this.view =
+            this.view === 'charts' ? 'bests' : this.view === 'bests' ? 'achievements' : 'charts';
+          b.setLabel(this.view === 'charts' ? 'Personal bests' : 'Achievements');
           this.layout(this.lastWidth, this.lastHeight);
         },
       }),
@@ -190,6 +192,15 @@ export class StatsScene extends BaseScene {
     return lines;
   }
 
+  private achievementLines(): string[] {
+    const store = getStore();
+    const profile = store.activeProfile;
+    if (profile === null) return [];
+    return achievementsFor(profile).map(
+      (a) => `${a.unlocked ? '✓' : '·'} ${a.label} (${a.detail})`,
+    );
+  }
+
   protected override layout(width: number, height: number): void {
     this.lastWidth = width;
     this.lastHeight = height;
@@ -222,12 +233,15 @@ export class StatsScene extends BaseScene {
     this.speed.setVisible(charts);
     this.accuracy.layout(l.charts[0]);
     this.speed.layout(l.charts[1]);
-    const lines = this.bestsLines();
+    const lines = this.view === 'achievements' ? this.achievementLines() : this.bestsLines();
     const panel = l.panel;
     const lineHeight = 26;
     const twoColumns = lines.length * lineHeight > panel.height && panel.width >= 360;
     const half = twoColumns ? Math.ceil(lines.length / 2) : lines.length;
-    const header = 'Personal bests (extended-glimpse runs excluded)';
+    const header =
+      this.view === 'achievements'
+        ? 'Achievements'
+        : 'Personal bests (extended-glimpse runs excluded)';
     const colWidth = twoColumns ? Math.floor((panel.width - 16) / 2) : panel.width;
     this.bestsLeft
       .setText([header, ...lines.slice(0, half)].join('\n'))
