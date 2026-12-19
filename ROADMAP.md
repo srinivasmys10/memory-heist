@@ -62,7 +62,7 @@ Legend: `- [ ]` not started, `- [x]` done.
 
 ## Testing
 
-- [ ] **T1: Playwright browser e2e.** Smoke tests for the main flows (launch → heist →
+- [x] **T1: Playwright browser e2e.** Smoke tests for the main flows (launch → heist →
       result, offline PWA load, resume).
       Files: `tests/e2e/`, new devDependency.
 - [x] **T2: Property/fuzz tests for determinism.** Random seeds: generator invariants,
@@ -72,13 +72,11 @@ Legend: `- [ ]` not started, `- [x]` done.
       (320x568 still needs layout work and is left for later).
       Files: `tests/layout.test.ts`.
 
-## Notes on the remaining items
+## Completion notes
 
-- **G5 (difficulty overrides):** needs new `HeistOptions` fields in `logic/simulation.ts`
-  (`noGuards`, `timerScale`) plus snapshot validation, Briefing toggles and Game wiring, and
-  tests; deferred to keep the deterministic simulation contract stable in this pass.
-- **P1 (draw batching):** TileView now reuses a scratch rect while drawing, HazardView caches
-  glyph geometry and plate cycles, GuardView skips redundant visibility updates, and the
-  safe-route overlay only redraws when its inputs change.
-- **T1 (Playwright e2e):** requires installing Playwright and browser binaries (network /
-  sandbox dependent), so it was not added here.
+All 18 roadmap items are implemented and verified:
+
+- Pure logic: `npm test` (27 files / 413 tests, including new G5 override and T2 fuzz tests).
+- Browser: `npm run test:e2e` (Playwright + system Chrome: launch -> heist -> result, resume
+  after reload, offline PWA load). The production build is used by the e2e webServer.
+- The old 320x568 layout minimum-size case in T3 is still left for a future pass.

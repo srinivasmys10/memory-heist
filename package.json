@@ -19,13 +19,15 @@
     "test:watch": "vitest",
     "icons": "pwa-assets-generator",
     "check:dist": "node scripts/check-dist.mjs",
-    "verify": "npm run lint && npm run format:check && npm test && npm run build && npm run check:dist"
+    "verify": "npm run lint && npm run format:check && npm test && npm run build && npm run check:dist",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "phaser": "~3.90.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
     "@vite-pwa/assets-generator": "^2.0.0",
     "eslint": "^10.16.0",
